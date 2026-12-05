@@ -351,7 +351,7 @@ body{margin:0}
     var res=await fetch(PROXY_URL,{
       method:'POST', signal:signal,
       headers:{'content-type':'application/json'},
-      body:JSON.stringify({system:rules(false),contents:contents})
+      body:JSON.stringify({system:rules(true),contents:contents,search:true})
     });
     var data=null; try{ data=await res.json(); }catch(e){}
     if(!res.ok || !data || !data.text){
