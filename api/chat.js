@@ -6,6 +6,27 @@ const hits = new Map();
 // Chỉ tra mạng khi câu hỏi có vẻ cần thông tin mới, để tiết kiệm lượt miễn phí.
 const NEED_WEB = /(giá|gia|vàng|vang|sjc|tỷ giá|ty gia|usd|đô la|do la|xăng|xang|dầu|bitcoin|chứng khoán|vn-?index|thời tiết|thoi tiet|nhiệt độ|mưa|dự báo|tin tức|tin tuc|tin mới|tin moi|hôm nay|hom nay|hôm qua|ngày mai|bây giờ|hiện nay|hiện tại|hien nay|mới nhất|moi nhat|gần đây|vừa|kết quả|ket qua|tỷ số|bóng đá|lịch thi đấu|bảng xếp hạng|trận|xổ số|bầu cử|năm 20\d\d|latest|today|news|price|weather|score)/i;
 
+const URL_RE = /(https?:\/\/[^\s"'<>]+|\b(?:[a-z0-9-]+\.)+(?:com|vn|net|org|edu|gov|info|io|co|app|dev|tv|news)(?:\/[^\s"'<>]*)?)/gi;
+
+async function webExtract(urls) {
+  const k = process.env.TAVILY_API_KEY;
+  if (!k) return '';
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch('https://api.tavily.com/extract', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + k },
+      body: JSON.stringify({ urls }),
+    });
+    clearTimeout(timer);
+    if (!r.ok) return '';
+    const d = await r.json();
+    return (d.results || []).slice(0, 2).map(x =>
+      'TRANG ' + String(x.url || '').slice(0, 150) + ':\n' + String(x.raw_content || '').replace(/\s+/g, ' ').slice(0, 5000)).join('\n\n');
+  } catch (e) { return ''; }
+}
+
 async function webSearch(query) {
   const k = process.env.TAVILY_API_KEY;
   if (!k) return '';
@@ -56,10 +77,18 @@ export default async function handler(req, res) {
     .filter(c => c.parts[0].text.trim());
   if (!contents.length || contents[contents.length - 1].role !== 'user') return fail(res, 400, 'Thiếu câu hỏi');
 
-  let extra = '';
+  let extra = '', web = 'skipped';
   const lastText = contents[contents.length - 1].parts[0].text;
-  if (data.search && NEED_WEB.test(lastText)) {
+  const urls = (lastText.match(URL_RE) || []).map(u => /^https?:/i.test(u) ? u : 'https://' + u).slice(0, 2);
+  if (data.search && urls.length) {
+    const page = await webExtract(urls);
+    web = !process.env.TAVILY_API_KEY ? 'nokey' : (page ? 'ok' : 'fail');
+    extra = page
+      ? '\n\nNỘI DUNG TRANG WEB NGƯỜI DÙNG NHẮC TỚI (lấy từ internet; dùng để trả lời, tóm tắt gọn bằng văn nói, không đọc link):\n' + page
+      : '\n\nLần này em không mở được trang web đó. Hãy nói thẳng là em chưa mở được trang, không bịa nội dung.';
+  } else if (data.search && NEED_WEB.test(lastText)) {
     const found = await webSearch(lastText);
+    web = !process.env.TAVILY_API_KEY ? 'nokey' : (found ? 'ok' : 'fail');
     extra = found
       ? '\n\nKẾT QUẢ TÌM KIẾM MỚI TỪ INTERNET (dùng để trả lời câu hỏi cuối của người dùng; đọc con số chính kèm đơn vị và nguồn; nếu kết quả không đủ hoặc mâu thuẫn thì nói rõ):\n' + found
       : '\n\nLần này em không tra được mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
@@ -90,5 +119,5 @@ export default async function handler(req, res) {
     const pf = out && out.promptFeedback && out.promptFeedback.blockReason;
     return fail(res, 422, pf ? 'Câu hỏi bị chặn (' + pf + ')' : 'Gemini không trả nội dung');
   }
-  return res.status(200).json({ text });
+  return res.status(200).json({ text, web });
 }
