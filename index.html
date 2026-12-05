@@ -162,6 +162,7 @@ body{margin:0}
       <button class="chip-btn" id="testBtn" type="button">Thử giọng</button>
       <button class="chip-btn" id="muteBtn" type="button" aria-pressed="false">Giọng đọc: bật</button>
       <button class="chip-btn" id="clearBtn" type="button">Cuộc mới</button>
+      <button class="chip-btn" id="wakeBtn" type="button" aria-pressed="false" hidden>Gọi tên: tắt</button>
     </div>
   </header>
 
@@ -241,7 +242,7 @@ body{margin:0}
   };
 
   function setState(s){
-    if(s==='idle' && conv){ s='listening'; buffer=''; liveEl.textContent=''; resumeAt=Date.now()+900; }
+    if(s==='idle' && conv){ s='listening'; buffer=''; liveEl.textContent=''; resumeAt=Date.now()+900; lastAct=Date.now(); }
     state=s; app.setAttribute('data-state',s);
     var kbOn=(engine==='none' && kbMode && s==='idle');
     statusEl.textContent=kbOn?'Đang chờ anh nói bằng bàn phím…':STATUS[s];
@@ -249,6 +250,7 @@ body{margin:0}
       ? (kbOn?'Bấm micro trên bàn phím và nói. Ngừng khoảng 2 giây là em tự gửi. Bấm nút này để tắt.':(s==='idle'?'Bấm vào đây để nói bằng micro của bàn phím, em sẽ tự gửi khi anh ngừng nói.':HINT[s]))
       : HINT[s];
     micEl.setAttribute('data-mode',kbOn?'listening':s);
+    if(wake && !conv && s==='idle') statusEl.textContent='Đang chờ anh gọi "'+botName+'"…';
     micEl.setAttribute('aria-label', s==='idle'?'Bấm để bắt đầu trò chuyện':s==='listening'?'Bấm để kết thúc trò chuyện':s==='thinking'?'Bấm để dừng câu trả lời':'Bấm để ngắt lời');
   }
   function note(t){ if(t){noteEl.textContent=t; noteEl.hidden=false;} else {noteEl.hidden=true;} }
@@ -357,6 +359,8 @@ body{margin:0}
     if(!res.ok || !data || !data.text){
       throw {status:res.status, message:(data&&data.error&&data.error.message)||''};
     }
+    if(data.web==='nokey') note('Máy chủ chưa có khóa Tavily (TAVILY_API_KEY) nên chưa tra mạng được.');
+    else if(data.web==='fail') note('Tra mạng thất bại lần này (khóa Tavily sai hoặc hết lượt).');
     return data.text;
   }
   function gErr(e){
@@ -395,6 +399,7 @@ body{margin:0}
   var engine='pending'; /* dict = micro của Claude, sr = nhận giọng của trình duyệt, none = không có */
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null;
   var ALT_NOTE='Trình duyệt chưa cho trang dùng micro hoặc không hỗ trợ nhận giọng nói. Anh dùng Chrome hoặc Edge, mở trang qua http://localhost hoặc https và cho phép micro (biểu tượng ổ khóa cạnh thanh địa chỉ). Hoặc bấm micro trên bàn phím để nói vào ô nhập.';
+  var wake=false, wakeRec=null, wakeT=null, wakeLast=null, lastAct=Date.now();
   function stopEngine(){
     if(engine==='dict' && dict) return dict.stop();
     if(engine==='sr' && rec){
@@ -408,10 +413,12 @@ body{margin:0}
     return Promise.resolve();
   }
   function failListening(msg){
+    setTimeout(startWake,600);
     conv=false; listening=false; clearTimeout(silenceT); buffer=''; liveEl.textContent=''; setState('idle'); if(msg) note(msg);
   }
   function gate(){ return conv && state==='listening' && Date.now()>=resumeAt; }
   function onHeard(fin,interim){
+    lastAct=Date.now();
     if(!gate()) return;
     if(fin) buffer+=(buffer?' ':'')+fin.trim();
     liveEl.textContent=(buffer+' '+(interim||'')).trim();
@@ -425,6 +432,7 @@ body{margin:0}
   }
   function armSilence(){ clearTimeout(silenceT); silenceT=setTimeout(sendTurn,1700); }
   function endConversation(msg){
+    setTimeout(startWake,600);
     conv=false; listening=false; clearTimeout(silenceT); buffer=''; liveEl.textContent='';
     stopSpeaking(); if(ctl) ctl.abort();
     try{ var p=stopEngine(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
@@ -488,6 +496,80 @@ body{margin:0}
     if(state==='speaking'){ stopSpeaking(); setState('idle'); return; }
     endConversation();
   });
+
+  /* ---------- Gọi tên để bật micro ---------- */
+  function normMap(t){
+    var out='', idx=[];
+    for(var i=0;i<t.length;i++){
+      var c=t.charAt(i).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/đ/g,'d');
+      for(var k=0;k<c.length;k++){ out+=c.charAt(k); idx.push(i); }
+    }
+    return {t:out, idx:idx};
+  }
+  function findName(text){
+    var n=normMap(botName).t.replace(/\s+/g,' ').trim(); if(!n) return null;
+    var m=normMap(text), pos=m.t.indexOf(n); if(pos<0) return null;
+    var e=pos+n.length, from=e<m.idx.length?m.idx[e]:text.length;
+    return text.slice(from).replace(/^[\s,.!?]+/,'').trim();
+  }
+  function stopWake(){
+    clearTimeout(wakeT); wakeT=null; wakeLast=null;
+    var r=wakeRec; wakeRec=null;
+    if(r){ try{ r.onend=null; r.onresult=null; r.onerror=null; r.stop(); }catch(e){} }
+  }
+  function onWake(rest){
+    stopWake();
+    setTimeout(function(){
+      if(!wake || conv) return;
+      startListening(); lastAct=Date.now();
+      if(rest){ buffer=rest; liveEl.textContent=rest; armSilence(); }
+      else { speak('Dạ, em nghe.'); }
+    },450);
+  }
+  function startWake(){
+    if(!wake || conv || wakeRec || engine!=='sr') return;
+    var r;
+    try{ r=new SR(); }catch(e){ return; }
+    wakeRec=r; r.lang='vi-VN'; r.continuous=true; r.interimResults=true;
+    r.onresult=function(ev){
+      if(!wake || conv || wakeRec!==r) return;
+      var txt='', fin=false;
+      for(var i=ev.resultIndex;i<ev.results.length;i++){ txt+=' '+ev.results[i][0].transcript; if(ev.results[i].isFinal) fin=true; }
+      var rest=findName(txt);
+      if(rest===null) return;
+      wakeLast=rest;
+      if(fin){ onWake(rest); return; }
+      if(!wakeT) wakeT=setTimeout(function(){ onWake(wakeLast||''); },1100);
+    };
+    r.onerror=function(ev){
+      var c=ev&&ev.error;
+      if(c==='not-allowed'||c==='service-not-allowed'){ setWake(false); note('Chưa có quyền micro nên không bật được chế độ gọi tên.'); }
+      else if(c==='audio-capture'){ setWake(false); note('Không tìm thấy micro nên không bật được chế độ gọi tên.'); }
+      else if(c==='network'){ setWake(false); note('Chế độ gọi tên cần có mạng để nhận giọng nói.'); }
+    };
+    r.onend=function(){
+      if(wakeRec!==r) return;
+      wakeRec=null;
+      if(wake && !conv) setTimeout(startWake,300);
+    };
+    try{ r.start(); }catch(e){ wakeRec=null; }
+    setState(state);
+  }
+  function setWake(on){
+    wake=!!on;
+    var b=$('wakeBtn'); b.textContent='Gọi tên: '+(wake?'bật':'tắt'); b.setAttribute('aria-pressed',String(wake));
+    if(!wake){ stopWake(); }
+    setState(state);
+  }
+  $('wakeBtn').addEventListener('click',function(){
+    if(!wake){
+      setWake(true);
+      if(!conv){ startWake(); note('Chế độ gọi tên đang bật. Anh nói "'+botName+'" là em tự nghe. Anh giữ trang này mở và không tắt màn hình nhé.'); }
+    } else { setWake(false); note('Đã tắt chế độ gọi tên.'); }
+  });
+  setInterval(function(){
+    if(wake && conv && state==='listening' && !buffer && Date.now()-lastAct>25000) endConversation('Em chờ anh gọi tên nhé.');
+  },4000);
 
   /* ---------- Nhập tay ---------- */
   $('typeForm').addEventListener('submit',function(ev){
@@ -558,6 +640,7 @@ body{margin:0}
   });
 
   engine=SR?'sr':'none';
+  if(SR) $('wakeBtn').hidden=false;
   micEl.hidden=false;
   if(!SR){ inputEl.placeholder='Bấm micro trên bàn phím để nói, hoặc gõ ở đây'; note(ALT_NOTE); }
   setState('idle');
