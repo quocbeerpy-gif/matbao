@@ -1,7 +1,30 @@
 // Máy chủ trung gian trên Vercel: giữ khóa Gemini, trang web chỉ gọi /api/chat.
-// Cần 1 biến môi trường: GEMINI_API_KEY. Tùy chọn: MODEL, RATE_PER_MIN.
-const MAX_TURNS = 14, MAX_TEXT = 2000, MAX_SYSTEM = 4000;
+// Biến môi trường: GEMINI_API_KEY (bắt buộc), TAVILY_API_KEY (để tra mạng), tùy chọn MODEL, RATE_PER_MIN.
+const MAX_TURNS = 14, MAX_TEXT = 2000, MAX_SYSTEM = 6000;
 const hits = new Map();
+
+// Chỉ tra mạng khi câu hỏi có vẻ cần thông tin mới, để tiết kiệm lượt miễn phí.
+const NEED_WEB = /(giá|gia|vàng|vang|sjc|tỷ giá|ty gia|usd|đô la|do la|xăng|xang|dầu|bitcoin|chứng khoán|vn-?index|thời tiết|thoi tiet|nhiệt độ|mưa|dự báo|tin tức|tin tuc|tin mới|tin moi|hôm nay|hom nay|hôm qua|ngày mai|bây giờ|hiện nay|hiện tại|hien nay|mới nhất|moi nhat|gần đây|vừa|kết quả|ket qua|tỷ số|bóng đá|lịch thi đấu|bảng xếp hạng|trận|xổ số|bầu cử|năm 20\d\d|latest|today|news|price|weather|score)/i;
+
+async function webSearch(query) {
+  const k = process.env.TAVILY_API_KEY;
+  if (!k) return '';
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch('https://api.tavily.com/search', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + k },
+      body: JSON.stringify({ query, search_depth: 'basic', max_results: 5, include_answer: false }),
+    });
+    clearTimeout(timer);
+    if (!r.ok) return '';
+    const d = await r.json();
+    const list = (d.results || []).slice(0, 5).map((x, i) =>
+      (i + 1) + '. ' + String(x.title || '').slice(0, 120) + ' (' + String(x.url || '').slice(0, 100) + ')\n' + String(x.content || '').slice(0, 500));
+    return list.join('\n\n');
+  } catch (e) { return ''; }
+}
 
 function limited(ip, perMin) {
   const now = Date.now();
@@ -33,8 +56,19 @@ export default async function handler(req, res) {
     .filter(c => c.parts[0].text.trim());
   if (!contents.length || contents[contents.length - 1].role !== 'user') return fail(res, 400, 'Thiếu câu hỏi');
 
+  let extra = '';
+  const lastText = contents[contents.length - 1].parts[0].text;
+  if (data.search && NEED_WEB.test(lastText)) {
+    const found = await webSearch(lastText);
+    extra = found
+      ? '\n\nKẾT QUẢ TÌM KIẾM MỚI TỪ INTERNET (dùng để trả lời câu hỏi cuối của người dùng; đọc con số chính kèm đơn vị và nguồn; nếu kết quả không đủ hoặc mâu thuẫn thì nói rõ):\n' + found
+      : '\n\nLần này em không tra được mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
+  } else if (data.search) {
+    extra = '\n\nLần này em không tra mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
+  }
+
   const body = { contents, generationConfig: { maxOutputTokens: 1000 } };
-  if (system) body.systemInstruction = { parts: [{ text: system }] };
+  if (system || extra) body.systemInstruction = { parts: [{ text: system + extra }] };
 
   const model = process.env.MODEL || 'gemini-3.8-flash';
   let r;
