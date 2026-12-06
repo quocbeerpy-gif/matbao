@@ -162,7 +162,7 @@ body{margin:0}
       <button class="chip-btn" id="testBtn" type="button">Thử giọng</button>
       <button class="chip-btn" id="muteBtn" type="button" aria-pressed="false">Giọng đọc: bật</button>
       <button class="chip-btn" id="clearBtn" type="button">Cuộc mới</button>
-      <button class="chip-btn" id="wakeBtn" type="button" aria-pressed="false" hidden>Gọi tên: tắt</button>
+      <button class="chip-btn" id="wakeBtn" type="button" aria-pressed="true" hidden>Gọi tên: bật</button>
     </div>
   </header>
 
@@ -399,7 +399,7 @@ body{margin:0}
   var engine='pending'; /* dict = micro của Claude, sr = nhận giọng của trình duyệt, none = không có */
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null;
   var ALT_NOTE='Trình duyệt chưa cho trang dùng micro hoặc không hỗ trợ nhận giọng nói. Anh dùng Chrome hoặc Edge, mở trang qua http://localhost hoặc https và cho phép micro (biểu tượng ổ khóa cạnh thanh địa chỉ). Hoặc bấm micro trên bàn phím để nói vào ô nhập.';
-  var wake=false, wakeRec=null, wakeT=null, wakeLast=null, lastAct=Date.now();
+  var wake=true, wakeBlocked=false, wakeGesture=false, wakeRec=null, wakeT=null, wakeLast=null, lastAct=Date.now();
   function stopEngine(){
     if(engine==='dict' && dict) return dict.stop();
     if(engine==='sr' && rec){
@@ -527,7 +527,7 @@ body{margin:0}
     },450);
   }
   function startWake(){
-    if(!wake || conv || wakeRec || engine!=='sr') return;
+    if(!wake || conv || wakeRec || wakeBlocked || engine!=='sr') return;
     var r;
     try{ r=new SR(); }catch(e){ return; }
     wakeRec=r; r.lang='vi-VN'; r.continuous=true; r.interimResults=true;
@@ -543,7 +543,10 @@ body{margin:0}
     };
     r.onerror=function(ev){
       var c=ev&&ev.error;
-      if(c==='not-allowed'||c==='service-not-allowed'){ setWake(false); note('Chưa có quyền micro nên không bật được chế độ gọi tên.'); }
+      if(c==='not-allowed'||c==='service-not-allowed'){
+        if(!wakeGesture){ wakeBlocked=true; note('Anh chạm vào màn hình một lần (và bấm Cho phép micro nếu trình duyệt hỏi) để em nghe anh gọi tên.'); }
+        else { setWake(false); note('Chưa có quyền micro nên không bật được chế độ gọi tên. Anh bật quyền micro cho trang rồi bấm nút Gọi tên.'); }
+      }
       else if(c==='audio-capture'){ setWake(false); note('Không tìm thấy micro nên không bật được chế độ gọi tên.'); }
       else if(c==='network'){ setWake(false); note('Chế độ gọi tên cần có mạng để nhận giọng nói.'); }
     };
@@ -561,14 +564,21 @@ body{margin:0}
     if(!wake){ stopWake(); }
     setState(state);
   }
+  function firstGesture(){
+    wakeGesture=true;
+    document.removeEventListener('pointerdown',firstGesture,true); document.removeEventListener('keydown',firstGesture,true);
+    if(wake && wakeBlocked){ wakeBlocked=false; note(''); startWake(); }
+  }
+  document.addEventListener('pointerdown',firstGesture,true); document.addEventListener('keydown',firstGesture,true);
   $('wakeBtn').addEventListener('click',function(){
+    wakeGesture=true; wakeBlocked=false;
     if(!wake){
       setWake(true);
       if(!conv){ startWake(); note('Chế độ gọi tên đang bật. Anh nói "'+botName+'" là em tự nghe. Anh giữ trang này mở và không tắt màn hình nhé.'); }
     } else { setWake(false); note('Đã tắt chế độ gọi tên.'); }
   });
   setInterval(function(){
-    if(wake && conv && state==='listening' && !buffer && Date.now()-lastAct>25000) endConversation('Em chờ anh gọi tên nhé.');
+    if(wake && conv && state==='listening' && !buffer && Date.now()-lastAct>60000) endConversation('Em chờ anh gọi tên nhé.');
   },4000);
 
   /* ---------- Nhập tay ---------- */
@@ -606,7 +616,7 @@ body{margin:0}
     ideasEl.appendChild(b);
   });
   function greet(){
-    addMsg('bot','Xin chào anh, em là '+botName+'. Anh bấm micro và hỏi em bất cứ điều gì bằng tiếng Việt nhé.','',true);
+    addMsg('bot','Xin chào anh, em là '+botName+'. Anh gọi tên em (hoặc bấm micro) rồi hỏi em bất cứ điều gì bằng tiếng Việt nhé.','',true);
   }
   function applyName(){
     $('brandName').textContent=botName; $('charName').textContent=botName; document.title=botName;
@@ -640,7 +650,7 @@ body{margin:0}
   });
 
   engine=SR?'sr':'none';
-  if(SR) $('wakeBtn').hidden=false;
+  if(SR){ $('wakeBtn').hidden=false; setWake(true); startWake(); }
   micEl.hidden=false;
   if(!SR){ inputEl.placeholder='Bấm micro trên bàn phím để nói, hoặc gõ ở đây'; note(ALT_NOTE); }
   setState('idle');
