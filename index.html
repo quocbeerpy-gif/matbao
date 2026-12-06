@@ -160,6 +160,7 @@ body{margin:0}
     <div class="tools">
       <button class="chip-btn" id="renameBtn" type="button">Đổi tên</button>
       <button class="chip-btn" id="testBtn" type="button">Thử giọng</button>
+      <button class="chip-btn" id="voiceBtn" type="button">Chọn giọng</button>
       <button class="chip-btn" id="muteBtn" type="button" aria-pressed="false">Giọng đọc: bật</button>
       <button class="chip-btn" id="clearBtn" type="button">Cuộc mới</button>
       <button class="chip-btn" id="wakeBtn" type="button" aria-pressed="true" hidden>Gọi tên: bật</button>
@@ -195,6 +196,13 @@ body{margin:0}
       <button type="submit">Lưu</button>
       <button type="button" id="renameCancel" class="ghost">Hủy</button>
     </form>
+    <div class="renamebox" id="voiceBox" hidden>
+      <label for="voiceSel">Giọng đọc</label>
+      <select id="voiceSel" style="flex:1; min-width:160px; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 12px"></select>
+      <label for="rateInp">Tốc độ</label>
+      <input id="rateInp" type="range" min="0.7" max="1.4" step="0.05" value="1" style="min-width:100px; flex:0 1 140px">
+      <button type="button" id="voiceTest">Nghe thử</button>
+    </div>
     <div class="log" id="log" role="log" aria-live="polite"></div>
     <div class="ideas" id="ideas"></div>
   </section>
@@ -229,7 +237,8 @@ body{margin:0}
   try{ var savedName=localStorage.getItem(NAME_LS); if(savedName) botName=savedName; }catch(e){}
   var dict=null, sample=null, ctl=null;
   var turns=[], buffer='', silenceT=null, listening=false, conv=false, resumeAt=0, kbMode=false, kbT=null, state='idle', muted=false, viLang=true;
-  var viVoice=null, voiceChecked=false, speakToken=0;
+  var viVoice=null, voiceChecked=false, speakToken=0, voiceName='', voiceRate=1;
+  try{ voiceName=localStorage.getItem('matbao_voice')||''; voiceRate=parseFloat(localStorage.getItem('matbao_rate'))||1; }catch(e){}
 
   var STATUS={
     idle:'Sẵn sàng trò chuyện', listening:'Đang nghe anh nói…', thinking:''+botName+' đang suy nghĩ…', speaking:''+botName+' đang trả lời…'
@@ -274,13 +283,22 @@ body{margin:0}
   }
 
   /* ---------- Giọng đọc (TTS) ---------- */
+  function fillVoices(cand){
+    var sel=document.getElementById('voiceSel'); if(!sel) return;
+    var cur=viVoice?viVoice.name:'';
+    sel.textContent='';
+    if(!cand.length){ var o0=document.createElement('option'); o0.textContent='Chưa có giọng tiếng Việt'; o0.value=''; sel.appendChild(o0); return; }
+    cand.forEach(function(v){ var o=document.createElement('option'); o.value=v.name; o.textContent=v.name; if(v.name===cur) o.selected=true; sel.appendChild(o); });
+  }
   function pickVoice(){
     if(!('speechSynthesis' in window)) return;
     var vs=window.speechSynthesis.getVoices()||[];
     var cand=vs.filter(function(v){ return (v.lang||'').toLowerCase().replace('_','-').indexOf('vi')===0; });
     viVoice=null;
-    for(var i=0;i<cand.length;i++){ if(/natural|online/i.test(cand[i].name)){ viVoice=cand[i]; break; } }
+    for(var j=0;j<cand.length;j++){ if(voiceName && cand[j].name===voiceName){ viVoice=cand[j]; break; } }
+    for(var i=0;!viVoice && i<cand.length;i++){ if(/natural|online/i.test(cand[i].name)){ viVoice=cand[i]; break; } }
     if(!viVoice && cand.length) viVoice=cand[0];
+    fillVoices(cand);
     if(vs.length) voiceChecked=true;
   }
   if('speechSynthesis' in window){ pickVoice(); window.speechSynthesis.onvoiceschanged=pickVoice; }
@@ -309,7 +327,7 @@ body{margin:0}
     if(voiceChecked && !viVoice) note('Máy này chưa thấy giọng đọc tiếng Việt. Em vẫn thử đọc; nếu nghe lạ hoặc không có tiếng, anh dùng Microsoft Edge hoặc cài giọng tiếng Việt trong cài đặt hệ điều hành.');
     var finish=function(){ left--; if(left<=0){ clearTimeout(guard); if(tok===speakToken && state==='speaking') setState('idle'); } };
     parts.forEach(function(p){
-      var u=new SpeechSynthesisUtterance(p); u.lang='vi-VN'; if(viVoice) u.voice=viVoice; u.rate=1;
+      var u=new SpeechSynthesisUtterance(p); u.lang='vi-VN'; if(viVoice) u.voice=viVoice; u.rate=voiceRate;
       u.onstart=function(){ started=true; clearTimeout(guard); };
       u.onend=finish;
       u.onerror=function(ev){
@@ -625,6 +643,16 @@ body{margin:0}
     var ws=document.querySelectorAll('.msg.bot .who'); for(var i=0;i<ws.length;i++) ws[i].textContent=botName;
     statusEl.textContent=STATUS[state];
   }
+  $('voiceBtn').addEventListener('click',function(){ var b=$('voiceBox'); b.hidden=!b.hidden; if(!b.hidden){ pickVoice(); $('rateInp').value=voiceRate; } });
+  $('voiceSel').addEventListener('change',function(){
+    voiceName=this.value; try{ localStorage.setItem('matbao_voice',voiceName); }catch(e){}
+    pickVoice(); stopSpeaking(); speak('Xin chào anh, em là '+botName+'.',true);
+  });
+  $('rateInp').addEventListener('change',function(){
+    voiceRate=parseFloat(this.value)||1; try{ localStorage.setItem('matbao_rate',String(voiceRate)); }catch(e){}
+    stopSpeaking(); speak('Em nói với tốc độ này anh thấy được không?',true);
+  });
+  $('voiceTest').addEventListener('click',function(){ if(conv) endConversation(); stopSpeaking(); speak('Xin chào anh, em là '+botName+'. Anh nghe rõ giọng em không?',true); });
   var renameForm=$('renameForm'), nameInput=$('nameInput');
   $('renameBtn').addEventListener('click',function(){
     renameForm.hidden=!renameForm.hidden;
