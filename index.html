@@ -61,7 +61,9 @@ body{
 .status{font-size:.95rem; color:var(--muted); text-align:center; min-height:1.5em}
 .name{font-family:var(--font-display); font-weight:700; font-size:1.05rem; letter-spacing:.06em}
 
-.chat{grid-area:chat; display:flex; flex-direction:column; min-height:0; min-width:0; gap:8px}
+.chat{grid-area:chat; display:flex; flex-direction:column; min-height:0; min-width:0; gap:8px; overflow-y:auto}
+.chat>.renamebox{flex:none}
+.chat .log{min-height:120px}
 .log{flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 2px 4px 0}
 .msg{max-width:88%; padding:9px 14px; border-radius:16px; overflow-wrap:anywhere; white-space:pre-wrap}
 .msg.bot{align-self:flex-start; background:var(--surface); border:1px solid var(--line); border-top-left-radius:4px}
@@ -159,10 +161,12 @@ body{margin:0}
   <header class="top">
     <div class="brand" id="brandName">Mắt Bão</div>
     <div class="tools">
+      <button class="chip-btn" id="helpBtn" type="button">Hướng dẫn</button>
       <button class="chip-btn" id="langBtn" type="button" aria-label="Ngôn ngữ / Language">Tiếng Việt</button>
       <button class="chip-btn" id="renameBtn" type="button">Đổi tên</button>
       <button class="chip-btn" id="testBtn" type="button">Thử giọng</button>
       <button class="chip-btn" id="voiceBtn" type="button">Chọn giọng</button>
+      <button class="chip-btn" id="teachBtn" type="button">Dạy em</button>
       <button class="chip-btn" id="muteBtn" type="button" aria-pressed="false">Giọng đọc: bật</button>
       <button class="chip-btn" id="clearBtn" type="button">Cuộc mới</button>
       <button class="chip-btn" id="wakeBtn" type="button" aria-pressed="true" hidden>Gọi tên: bật</button>
@@ -206,6 +210,16 @@ body{margin:0}
       <input id="rateInp" type="range" min="0.7" max="1.4" step="0.05" value="1" style="min-width:100px; flex:0 1 140px">
       <button type="button" id="voiceTest">Nghe thử</button>
     </div>
+    <div class="renamebox" id="helpBox" hidden style="flex-direction:column; align-items:stretch">
+      <strong id="helpTitle" style="font-size:.95rem">Hướng dẫn sử dụng</strong>
+      <ol id="helpList" style="margin:0; padding-left:1.2em; display:grid; gap:7px; font-size:.88rem; line-height:1.45"></ol>
+      <button type="button" id="helpClose" style="align-self:flex-start">Đóng</button>
+    </div>
+    <div class="renamebox" id="teachBox" hidden style="flex-direction:column; align-items:stretch">
+      <label for="teachInput" id="teachLbl">Dạy em</label>
+      <div style="display:flex; gap:8px"><input id="teachInput" type="text" maxlength="300" autocomplete="off"><button type="button" id="teachAdd">Thêm</button></div>
+      <ul id="teachList" style="list-style:none; margin:0; padding:0; display:grid; gap:6px; max-height:180px; overflow:auto"></ul>
+    </div>
     <div class="log" id="log" role="log" aria-live="polite"></div>
     <div class="ideas" id="ideas"></div>
   </section>
@@ -243,7 +257,21 @@ body{margin:0}
       listenSay:'Dạ, em nghe.',rateSay:'Em nói với tốc độ này anh thấy được không?',
       ideas:['AI là gì, giải thích đơn giản giúp em','Gợi ý món ăn tối nay','Kể một câu chuyện cười','Cách học tiếng Anh hiệu quả'],
       e429:'Nhiều người đang hỏi hoặc anh hỏi quá nhanh. Anh đợi một lát rồi hỏi lại nhé.',e403:'Máy chủ không cho trang này dùng. Chủ trang cần kiểm tra lại địa chỉ được phép.',e400:'Câu hỏi chưa gửi được',e5:'Dịch vụ đang bận, anh thử lại sau ít giây.',eNet:'Không kết nối được tới máy chủ. Anh kiểm tra mạng rồi thử lại.',
-      waitName:'Em chờ anh gọi tên nhé.'},
+      waitName:'Em chờ anh gọi tên nhé.',
+      help:'Hướng dẫn',helpTitle:'Hướng dẫn sử dụng',helpClose:'Đóng',
+      helpItems:function(n){return [
+        ['Nói chuyện','Bấm nút micro một lần rồi cứ nói tự nhiên, hoặc chỉ cần gọi "'+n+'" khi nút "Gọi tên" đang bật. '+n+' sẽ nghe và trả lời liên tục. Anh im lặng khoảng 1 phút thì em quay về chờ nghe tên. Bấm micro để kết thúc, hoặc bấm khi em đang nói để ngắt lời.'],
+        ['Cho phép micro','Lần đầu trình duyệt sẽ hỏi quyền dùng micro, hãy chọn Cho phép. Nên dùng Chrome hoặc Edge và đeo tai nghe để micro không thu lại tiếng em.'],
+        ['Gõ thay vì nói','Anh có thể gõ câu hỏi vào ô dưới cùng rồi bấm Gửi. Trên điện thoại nếu micro của trang không chạy, anh bấm micro trên bàn phím rồi nói, ngừng khoảng 2 giây là em tự gửi.'],
+        ['Hỏi thông tin mới','Hỏi về giá vàng, tỷ giá, thời tiết, tin tức, kết quả thể thao... em sẽ tra mạng. Anh gõ địa chỉ một trang web (ví dụ vnexpress.net) và nhờ tóm tắt cũng được.'],
+        ['Dạy em','Bấm "Dạy em" để ghi điều anh muốn em nhớ (cách xưng hô, thông tin về anh, cách trả lời). Hoặc nói "Ghi nhớ: ...". Những điều này chỉ lưu trong trình duyệt của anh.'],
+        ['Giọng đọc','Bấm "Chọn giọng" để đổi giọng và tốc độ, "Thử giọng" để nghe thử, "Giọng đọc: bật/tắt" để bật hoặc tắt tiếng em. Nếu không nghe tiếng, kiểm tra loa và bấm "Nghe lại" dưới câu trả lời.'],
+        ['Ngôn ngữ, tên, cuộc mới','Nút ngôn ngữ đổi giữa Tiếng Việt và English. "Đổi tên" đặt tên khác cho nhân vật. "Cuộc mới" xóa cuộc trò chuyện hiện tại để bắt đầu lại.'],
+        ['Cài giọng tiếng Việt trên điện thoại Android (Samsung)','Nếu điện thoại không đọc được tiếng Việt: (1) Mở CH Play, tìm "Dịch vụ giọng nói của Google" (Speech Services by Google), cài đặt hoặc cập nhật. Nếu không thấy, mở trình duyệt vào play.google.com/store/apps/details?id=com.google.android.tts. (2) Vào Cài đặt, Quản lý chung, Ngôn ngữ và nhập (hoặc tìm chữ "Chuyển văn bản thành giọng nói"), chọn Công cụ ưa thích là Google. (3) Bấm biểu tượng bánh răng cạnh Google, chọn Cài đặt dữ liệu giọng nói, Tiếng Việt, rồi tải xuống. (4) Mở lại trình duyệt, tải lại trang, bấm "Chọn giọng" và chọn giọng tiếng Việt. Tên menu có thể khác một chút tùy đời máy.']
+      ];},
+      teach:'Dạy em',teachLbl:'Dạy em: điều anh muốn em luôn nhớ hoặc cách anh muốn em trả lời',teachPh:'Ví dụ: Gọi anh là anh Hùng; nhà anh ở Đà Nẵng',teachAdd:'Thêm',teachDel:'Xóa',teachEmpty:'Chưa có gì. Anh cũng có thể nói "Ghi nhớ: ..." để dạy em bằng giọng nói.',
+      taught:'Dạ, em đã ghi nhớ rồi anh.',teachFull:'Em đã nhớ đủ nhiều rồi anh, anh xóa bớt trong mục Dạy em nhé.',
+      teachHead:'ĐIỀU NGƯỜI DÙNG ĐÃ DẠY (luôn nhớ và làm theo, trừ khi trái an toàn):'},
     en:{lang:'English',rename:'Rename',test:'Test voice',voice:'Choose voice',muteOn:'Voice: on',muteOff:'Voice: off',clear:'New chat',wakeOn:'Wake name: on',wakeOff:'Wake name: off',
       ph:'Or type your question here',send:'Send',voiceLbl:'Voice',rateLbl:'Speed',voiceTest:'Preview',nameLbl:'Character name',save:'Save',cancel:'Cancel',noVoice:'No English voice found',
       st:{idle:'Ready to chat',listening:'Listening…',thinking:function(n){return n+' is thinking…';},speaking:function(n){return n+' is replying…';},wake:function(n){return 'Waiting for you to say "'+n+'"…';}},
@@ -253,7 +281,21 @@ body{margin:0}
       listenSay:'Yes, I am listening.',rateSay:'Is this speaking speed okay?',
       ideas:['What is AI? Explain it simply','Suggest something for dinner tonight','Tell me a joke','How can I learn English effectively?'],
       e429:'Too many people are asking, or you are asking too fast. Please wait a moment and try again.',e403:'The server does not allow this page. The site owner needs to check the allowed address.',e400:'The question could not be sent',e5:'The service is busy, please try again in a few seconds.',eNet:'Cannot reach the server. Please check your connection and try again.',
-      waitName:'I will wait for you to call my name.'}
+      waitName:'I will wait for you to call my name.',
+      help:'Help',helpTitle:'How to use',helpClose:'Close',
+      helpItems:function(n){return [
+        ['Talking','Tap the mic once and just talk naturally, or simply say "'+n+'" when "Wake name" is on. '+n+' listens and replies continuously. After about a minute of silence I go back to waiting for my name. Tap the mic to end, or tap it while I am speaking to interrupt.'],
+        ['Allow the microphone','The first time, the browser asks for microphone permission, choose Allow. Use Chrome or Edge, and wear headphones so the mic does not pick up my voice.'],
+        ['Typing instead','You can type your question in the box at the bottom and press Send. On a phone, if the page mic does not work, tap the keyboard mic and talk; after about 2 seconds of silence it is sent automatically.'],
+        ['Ask for fresh information','Ask about gold prices, exchange rates, weather, news, sports results... and I will search the web. You can also type a web address (e.g. bbc.com) and ask for a summary.'],
+        ['Teach me','Tap "Teach me" to save things you want me to remember (how to address you, facts about you, how to answer). Or say "Remember: ...". These are stored only in your browser.'],
+        ['Voice','Tap "Choose voice" to change the voice and speed, "Test voice" to preview, and "Voice: on/off" to mute me. If you hear nothing, check your speaker and tap "Replay" under an answer.'],
+        ['Language, name, new chat','The language button switches between Tiếng Việt and English. "Rename" gives the character another name. "New chat" clears the current conversation.'],
+        ['Install a Vietnamese voice on an Android phone (Samsung)','If your phone cannot read Vietnamese aloud: (1) Open Google Play, search for "Speech Services by Google", then install or update it. If you cannot find it, open play.google.com/store/apps/details?id=com.google.android.tts in a browser. (2) Go to Settings, General management, Language and input (or search "Text-to-speech output"), and set the preferred engine to Google. (3) Tap the gear icon next to Google, choose Voice data, Vietnamese, then download. (4) Reopen the browser, reload the page, tap "Choose voice" and pick the Vietnamese voice. Menu names may differ slightly between phone models.']
+      ];},
+      teach:'Teach me',teachLbl:'Teach me: things you want me to always remember, or how you want me to answer',teachPh:'e.g. Call me Alex; I live in Da Nang',teachAdd:'Add',teachDel:'Delete',teachEmpty:'Nothing yet. You can also say "Remember: ..." to teach me by voice.',
+      taught:'Okay, I have remembered that.',teachFull:'I already remember quite a lot, please delete some in the Teach me section.',
+      teachHead:'THINGS THE USER HAS TAUGHT YOU (always remember and follow them, unless unsafe):'}
   };
   function T(k){ return TX[lang][k]; }
   var app=$('app'), logEl=$('log'), statusEl=$('status'), liveEl=$('live'), micEl=$('mic'), hintEl=$('hint'),
@@ -305,6 +347,36 @@ body{margin:0}
     }
     logEl.appendChild(d); logEl.scrollTop=logEl.scrollHeight;
     return b;
+  }
+
+  /* ---------- Dạy em ---------- */
+  var teachItems=[], TEACH_RE=/^\s*(?:hãy\s+|xin\s+|please\s+)?(ghi\s*nhớ|nhớ\s+rằng|nhớ\s+giúp\s+anh|nhớ\s+là|remember(?:\s+that)?)\s*[:,]?\s+(.{2,})$/i;
+  try{ var tj=JSON.parse(localStorage.getItem('matbao_teach')||'[]'); if(Array.isArray(tj)) teachItems=tj.filter(function(x){return typeof x==='string';}).slice(0,30); }catch(e){}
+  function saveTeach(){ try{ localStorage.setItem('matbao_teach',JSON.stringify(teachItems)); }catch(e){} }
+  function teachText(){
+    if(!teachItems.length) return '';
+    var out='', n=0;
+    for(var i=0;i<teachItems.length;i++){ var line='\n- '+teachItems[i]; if(n+line.length>3000) break; out+=line; n+=line.length; }
+    return '\n\n'+T('teachHead')+out;
+  }
+  function addTeach(t){
+    t=(t||'').replace(/\s+/g,' ').trim().slice(0,300);
+    if(!t) return false;
+    var total=teachItems.join('').length+t.length;
+    if(teachItems.length>=30 || total>3000) return false;
+    teachItems.push(t); saveTeach(); renderTeach(); return true;
+  }
+  function renderTeach(){
+    var ul=document.getElementById('teachList'); if(!ul) return;
+    ul.textContent='';
+    if(!teachItems.length){ var li0=document.createElement('li'); li0.style.cssText='font-size:.85rem; color:var(--muted)'; li0.textContent=T('teachEmpty'); ul.appendChild(li0); return; }
+    teachItems.forEach(function(t,i){
+      var li=document.createElement('li'); li.style.cssText='display:flex; gap:8px; align-items:center; font-size:.9rem';
+      var sp=document.createElement('span'); sp.style.cssText='flex:1; min-width:0; overflow-wrap:anywhere'; sp.textContent=t;
+      var b=document.createElement('button'); b.type='button'; b.className='ghost'; b.textContent=T('teachDel'); b.style.cssText='padding:4px 10px';
+      b.addEventListener('click',function(){ teachItems.splice(i,1); saveTeach(); renderTeach(); });
+      li.appendChild(sp); li.appendChild(b); ul.appendChild(li);
+    });
   }
 
   /* ---------- Sóng âm khi nói ---------- */
@@ -396,7 +468,8 @@ body{margin:0}
   }
 
   /* ---------- Hỏi Claude ---------- */
-  function rules(web){
+  function rules(web){ return rulesBase(web)+teachText(); }
+  function rulesBase(web){
     if(lang==='en'){
       var nowE=new Date().toLocaleString('en-US',{dateStyle:'full',timeStyle:'short'});
       return 'You are '+botName+', a friendly virtual character in a voice chat app. Always reply in English, even if the person writes or speaks another language, unless they explicitly ask for translation. '
@@ -457,6 +530,13 @@ body{margin:0}
 
   async function ask(text){
     text=(text||'').trim(); if(!text) return;
+    var tm=text.match(TEACH_RE);
+    if(tm){
+      stopSpeaking(); note(''); addMsg('me',text);
+      var okT=addTeach(tm[2]), msgT=okT?T('taught'):T('teachFull');
+      addMsg('bot',msgT,'',true); speak(msgT);
+      return;
+    }
     stopSpeaking(); note('');
     if(!PROXY_URL){
       addMsg('me',text); addMsg('bot','Trang chưa được nối với máy chủ trung gian. Chủ trang cần dán địa chỉ Worker vào PROXY_URL.','err');
@@ -737,6 +817,29 @@ body{margin:0}
     applyName();
     note('Đã đổi tên nhân vật thành '+botName+'.');
   });
+  $('teachBtn').addEventListener('click',function(){ var b=$('teachBox'); b.hidden=!b.hidden; if(!b.hidden){ renderTeach(); $('teachInput').focus(); } });
+  function submitTeach(){
+    var inp=$('teachInput'), v=inp.value;
+    if(!v.trim()) return;
+    if(addTeach(v)){ inp.value=''; note(''); } else { note(T('teachFull')); }
+  }
+  $('teachAdd').addEventListener('click',submitTeach);
+  $('teachInput').addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); submitTeach(); } });
+  function renderHelp(){
+    $('helpTitle').textContent=T('helpTitle'); $('helpClose').textContent=T('helpClose');
+    var ol=$('helpList'); ol.textContent='';
+    T('helpItems')(botName).forEach(function(it){
+      var li=document.createElement('li'), b=document.createElement('strong');
+      b.textContent=it[0]+': '; li.appendChild(b); li.appendChild(document.createTextNode(it[1])); ol.appendChild(li);
+    });
+  }
+  function toggleHelp(show){
+    var b=$('helpBox'); b.hidden=(show===undefined)?!b.hidden:!show;
+    if(!b.hidden){ renderHelp(); b.scrollIntoView&&b.scrollIntoView({block:'nearest'}); }
+    else { try{ localStorage.setItem('matbao_help_seen','1'); }catch(e){} }
+  }
+  $('helpBtn').addEventListener('click',function(){ toggleHelp(); });
+  $('helpClose').addEventListener('click',function(){ toggleHelp(false); });
   function applyLang(){
     document.documentElement.lang=lang;
     $('langBtn').textContent=T('lang');
@@ -745,6 +848,8 @@ body{margin:0}
     $('wakeBtn').textContent=T(wake?'wakeOn':'wakeOff');
     inputEl.placeholder=T('ph'); sendBtn.textContent=T('send');
     $('voiceLbl').textContent=T('voiceLbl'); $('rateLbl').textContent=T('rateLbl'); $('voiceTest').textContent=T('voiceTest');
+    $('helpBtn').textContent=T('help'); if(!$('helpBox').hidden) renderHelp();
+    $('teachBtn').textContent=T('teach'); $('teachLbl').textContent=T('teachLbl'); $('teachInput').placeholder=T('teachPh'); $('teachAdd').textContent=T('teachAdd'); renderTeach();
     $('nameLbl').textContent=T('nameLbl'); $('renameSave').textContent=T('save'); $('renameCancel').textContent=T('cancel');
     buildTexts(); buildIdeas();
   }
@@ -759,6 +864,7 @@ body{margin:0}
     if(wake) setTimeout(startWake,700);
   });
   applyName(); greet(); applyLang(); setState('idle');
+  try{ if(!localStorage.getItem('matbao_help_seen')) toggleHelp(true); }catch(e){}
   if(!('speechSynthesis' in window)){ muteBtn.hidden=true; $('testBtn').hidden=true; }
   $('testBtn').addEventListener('click',function(){
     if(state==='thinking') return;
