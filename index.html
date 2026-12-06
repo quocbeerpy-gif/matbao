@@ -46,7 +46,14 @@ body{
 }
 .top{grid-area:top; display:flex; align-items:center; justify-content:space-between; gap:12px}
 .brand{font-family:var(--font-display); font-weight:700; font-size:1.25rem; letter-spacing:.04em}
-.tools{display:flex; gap:8px}
+.tools{display:flex; gap:8px; align-items:center}
+.setwrap{position:relative}
+.gear{display:inline-flex; align-items:center; justify-content:center; padding:6px 9px}
+.menu{position:absolute; right:0; top:calc(100% + 6px); z-index:30; min-width:190px; display:grid; gap:2px; padding:6px; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.menu[hidden]{display:none}
+.menu button{font:inherit; font-size:.92rem; color:var(--ink); background:none; border:0; border-radius:8px; padding:9px 12px; text-align:left; cursor:pointer; min-height:40px}
+.menu button:hover,.menu button:focus-visible{background:var(--bg)}
+.menu button[hidden]{display:none}
 .chip-btn{
   font:inherit; font-size:.85rem; color:var(--ink); background:var(--surface); border:1px solid var(--line);
   border-radius:999px; padding:6px 14px; cursor:pointer; min-height:36px;
@@ -137,7 +144,7 @@ form.type button:disabled,form.type input:disabled{opacity:.5; cursor:default}
   .char,.eye,.tip,.mic::after,[data-state] .halo,[data-state] .eyes,[data-state] .mouth{animation:none!important}
 }
 .top{flex-wrap:wrap}
-.tools{flex-wrap:wrap; justify-content:flex-end}
+.tools{flex-wrap:nowrap; justify-content:flex-end}
 .renamebox[hidden]{display:none}
 .renamebox{display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface)}
 .renamebox label{font-size:.8rem; color:var(--muted)}
@@ -163,13 +170,20 @@ body{margin:0}
     <div class="tools">
       <button class="chip-btn" id="helpBtn" type="button">Hướng dẫn</button>
       <button class="chip-btn" id="langBtn" type="button" aria-label="Ngôn ngữ / Language">Tiếng Việt</button>
-      <button class="chip-btn" id="renameBtn" type="button">Đổi tên</button>
-      <button class="chip-btn" id="testBtn" type="button">Thử giọng</button>
-      <button class="chip-btn" id="voiceBtn" type="button">Chọn giọng</button>
-      <button class="chip-btn" id="teachBtn" type="button">Dạy em</button>
-      <button class="chip-btn" id="muteBtn" type="button" aria-pressed="false">Giọng đọc: bật</button>
-      <button class="chip-btn" id="clearBtn" type="button">Cuộc mới</button>
-      <button class="chip-btn" id="wakeBtn" type="button" aria-pressed="true" hidden>Gọi tên: bật</button>
+      <div class="setwrap">
+        <button class="chip-btn gear" id="gearBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Cài đặt">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <div class="menu" id="menu" hidden>
+          <button type="button" id="renameBtn">Đổi tên</button>
+          <button type="button" id="testBtn">Thử giọng</button>
+          <button type="button" id="voiceBtn">Chọn giọng</button>
+          <button type="button" id="teachBtn">Dạy em</button>
+          <button type="button" id="muteBtn" aria-pressed="false">Giọng đọc: bật</button>
+          <button type="button" id="clearBtn">Cuộc mới</button>
+          <button type="button" id="wakeBtn" aria-pressed="true" hidden>Gọi tên: bật</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -258,7 +272,7 @@ body{margin:0}
       ideas:['AI là gì, giải thích đơn giản giúp em','Gợi ý món ăn tối nay','Kể một câu chuyện cười','Cách học tiếng Anh hiệu quả'],
       e429:'Nhiều người đang hỏi hoặc anh hỏi quá nhanh. Anh đợi một lát rồi hỏi lại nhé.',e403:'Máy chủ không cho trang này dùng. Chủ trang cần kiểm tra lại địa chỉ được phép.',e400:'Câu hỏi chưa gửi được',e5:'Dịch vụ đang bận, anh thử lại sau ít giây.',eNet:'Không kết nối được tới máy chủ. Anh kiểm tra mạng rồi thử lại.',
       waitName:'Em chờ anh gọi tên nhé.',
-      help:'Hướng dẫn',helpTitle:'Hướng dẫn sử dụng',helpClose:'Đóng',
+      settings:'Cài đặt',help:'Hướng dẫn',helpTitle:'Hướng dẫn sử dụng',helpClose:'Đóng',
       helpItems:function(n){return [
         ['Nói chuyện','Bấm nút micro một lần rồi cứ nói tự nhiên, hoặc chỉ cần gọi "'+n+'" khi nút "Gọi tên" đang bật. '+n+' sẽ nghe và trả lời liên tục. Anh im lặng khoảng 1 phút thì em quay về chờ nghe tên. Bấm micro để kết thúc, hoặc bấm khi em đang nói để ngắt lời.'],
         ['Cho phép micro','Lần đầu trình duyệt sẽ hỏi quyền dùng micro, hãy chọn Cho phép. Nên dùng Chrome hoặc Edge và đeo tai nghe để micro không thu lại tiếng em.'],
@@ -282,7 +296,7 @@ body{margin:0}
       ideas:['What is AI? Explain it simply','Suggest something for dinner tonight','Tell me a joke','How can I learn English effectively?'],
       e429:'Too many people are asking, or you are asking too fast. Please wait a moment and try again.',e403:'The server does not allow this page. The site owner needs to check the allowed address.',e400:'The question could not be sent',e5:'The service is busy, please try again in a few seconds.',eNet:'Cannot reach the server. Please check your connection and try again.',
       waitName:'I will wait for you to call my name.',
-      help:'Help',helpTitle:'How to use',helpClose:'Close',
+      settings:'Settings',help:'Help',helpTitle:'How to use',helpClose:'Close',
       helpItems:function(n){return [
         ['Talking','Tap the mic once and just talk naturally, or simply say "'+n+'" when "Wake name" is on. '+n+' listens and replies continuously. After about a minute of silence I go back to waiting for my name. Tap the mic to end, or tap it while I am speaking to interrupt.'],
         ['Allow the microphone','The first time, the browser asks for microphone permission, choose Allow. Use Chrome or Edge, and wear headphones so the mic does not pick up my voice.'],
@@ -840,6 +854,15 @@ body{margin:0}
   }
   $('helpBtn').addEventListener('click',function(){ toggleHelp(); });
   $('helpClose').addEventListener('click',function(){ toggleHelp(false); });
+  var menuEl=$('menu'), gearBtn=$('gearBtn');
+  function toggleMenu(show){
+    menuEl.hidden=(show===undefined)?!menuEl.hidden:!show;
+    gearBtn.setAttribute('aria-expanded',String(!menuEl.hidden));
+  }
+  gearBtn.addEventListener('click',function(ev){ ev.stopPropagation(); toggleMenu(); });
+  menuEl.addEventListener('click',function(ev){ if(ev.target.closest('button')) setTimeout(function(){ toggleMenu(false); },0); });
+  document.addEventListener('click',function(ev){ if(!menuEl.hidden && !ev.target.closest('.setwrap')) toggleMenu(false); });
+  document.addEventListener('keydown',function(ev){ if(ev.key==='Escape' && !menuEl.hidden){ toggleMenu(false); gearBtn.focus(); } });
   function applyLang(){
     document.documentElement.lang=lang;
     $('langBtn').textContent=T('lang');
@@ -848,6 +871,7 @@ body{margin:0}
     $('wakeBtn').textContent=T(wake?'wakeOn':'wakeOff');
     inputEl.placeholder=T('ph'); sendBtn.textContent=T('send');
     $('voiceLbl').textContent=T('voiceLbl'); $('rateLbl').textContent=T('rateLbl'); $('voiceTest').textContent=T('voiceTest');
+    $('gearBtn').setAttribute('aria-label',T('settings')); $('gearBtn').title=T('settings');
     $('helpBtn').textContent=T('help'); if(!$('helpBox').hidden) renderHelp();
     $('teachBtn').textContent=T('teach'); $('teachLbl').textContent=T('teachLbl'); $('teachInput').placeholder=T('teachPh'); $('teachAdd').textContent=T('teachAdd'); renderTeach();
     $('nameLbl').textContent=T('nameLbl'); $('renameSave').textContent=T('save'); $('renameCancel').textContent=T('cancel');
