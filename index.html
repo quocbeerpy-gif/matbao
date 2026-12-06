@@ -9,7 +9,7 @@
 /* Layout: nhân vật bên trái, hội thoại + micro bên phải; trên điện thoại xếp dọc, micro nằm cuối màn hình. */
 :root{
   --bg:#E8EFED; --surface:#F6FAF8; --ink:#0E1B19; --muted:#51635F; --line:#C5D3CF;
-  --accent:#00796B; --on-accent:#FFFFFF; --glow:#3FE0C5; --visor:#0B1F1C;
+  --accent:#00796B; --on-accent:#FFFFFF; --glow:#3FE0C5; --wave:#B8860B; --visor:#0B1F1C;
   --head:#FBFDFC; --head-shade:#D5E2DE; --bubble-me:#D3E6E1; --danger:#B3261E;
   --font-body:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --font-display:'Space Grotesk','Be Vietnam Pro',system-ui,sans-serif;
@@ -17,14 +17,14 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#081311; --surface:#0F1E1B; --ink:#E2F0ED; --muted:#8CA6A0; --line:#1E332F;
-    --accent:#3FE0C5; --on-accent:#04120F; --glow:#3FE0C5; --visor:#04100E;
+    --accent:#3FE0C5; --on-accent:#04120F; --glow:#3FE0C5; --wave:#D4A017; --visor:#04100E;
     --head:#1C312D; --head-shade:#132420; --bubble-me:#17302B; --danger:#FF8A80;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#081311; --surface:#0F1E1B; --ink:#E2F0ED; --muted:#8CA6A0; --line:#1E332F;
-  --accent:#3FE0C5; --on-accent:#04120F; --glow:#3FE0C5; --visor:#04100E;
+  --accent:#3FE0C5; --on-accent:#04120F; --glow:#3FE0C5; --wave:#D4A017; --visor:#04100E;
   --head:#1C312D; --head-shade:#132420; --bubble-me:#17302B; --danger:#FF8A80;
   color-scheme:dark;
 }
@@ -57,6 +57,7 @@ body{
 .stage{grid-area:stage; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:0}
 .avatar{width:min(100%,300px,34vh); min-width:150px; height:auto; overflow:visible}
 @media (min-width:860px){.avatar{width:min(100%,360px)}}
+.wave{display:block; width:min(260px,70%); height:44px}
 .status{font-size:.95rem; color:var(--muted); text-align:center; min-height:1.5em}
 .name{font-family:var(--font-display); font-weight:700; font-size:1.05rem; letter-spacing:.06em}
 
@@ -158,6 +159,7 @@ body{margin:0}
   <header class="top">
     <div class="brand" id="brandName">Mắt Bão</div>
     <div class="tools">
+      <button class="chip-btn" id="langBtn" type="button" aria-label="Ngôn ngữ / Language">Tiếng Việt</button>
       <button class="chip-btn" id="renameBtn" type="button">Đổi tên</button>
       <button class="chip-btn" id="testBtn" type="button">Thử giọng</button>
       <button class="chip-btn" id="voiceBtn" type="button">Chọn giọng</button>
@@ -185,21 +187,22 @@ body{margin:0}
         <rect class="mouth" x="144" y="190" width="32" height="7" rx="3.5" fill="var(--glow)"/>
       </g>
     </svg>
+    <canvas class="wave" id="wave" aria-hidden="true"></canvas>
     <div class="name" id="charName">Mắt Bão</div>
     <div class="status" id="status" role="status">Sẵn sàng trò chuyện</div>
   </section>
 
   <section class="chat" aria-label="Hội thoại">
     <form class="renamebox" id="renameForm" autocomplete="off" hidden>
-      <label for="nameInput">Tên nhân vật</label>
+      <label for="nameInput" id="nameLbl">Tên nhân vật</label>
       <input id="nameInput" type="text" maxlength="30">
-      <button type="submit">Lưu</button>
+      <button type="submit" id="renameSave">Lưu</button>
       <button type="button" id="renameCancel" class="ghost">Hủy</button>
     </form>
     <div class="renamebox" id="voiceBox" hidden>
-      <label for="voiceSel">Giọng đọc</label>
+      <label for="voiceSel" id="voiceLbl">Giọng đọc</label>
       <select id="voiceSel" style="flex:1; min-width:160px; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 12px"></select>
-      <label for="rateInp">Tốc độ</label>
+      <label for="rateInp" id="rateLbl">Tốc độ</label>
       <input id="rateInp" type="range" min="0.7" max="1.4" step="0.05" value="1" style="min-width:100px; flex:0 1 140px">
       <button type="button" id="voiceTest">Nghe thử</button>
     </div>
@@ -229,6 +232,30 @@ body{margin:0}
 
 (function(){
   var $=function(id){return document.getElementById(id)};
+  var lang='vi'; try{ lang=localStorage.getItem('matbao_lang')==='en'?'en':'vi'; }catch(e){}
+  var TX={
+    vi:{lang:'Tiếng Việt',rename:'Đổi tên',test:'Thử giọng',voice:'Chọn giọng',muteOn:'Giọng đọc: bật',muteOff:'Giọng đọc: tắt',clear:'Cuộc mới',wakeOn:'Gọi tên: bật',wakeOff:'Gọi tên: tắt',
+      ph:'Hoặc gõ câu hỏi ở đây',send:'Gửi',voiceLbl:'Giọng đọc',rateLbl:'Tốc độ',voiceTest:'Nghe thử',nameLbl:'Tên nhân vật',save:'Lưu',cancel:'Hủy',noVoice:'Chưa có giọng tiếng Việt',
+      st:{idle:'Sẵn sàng trò chuyện',listening:'Đang nghe anh nói…',thinking:function(n){return n+' đang suy nghĩ…';},speaking:function(n){return n+' đang trả lời…';},wake:function(n){return 'Đang chờ anh gọi "'+n+'"…';}},
+      hint:{idle:'Bấm micro một lần rồi cứ nói chuyện tự nhiên, em sẽ nghe và trả lời liên tục. Nên đeo tai nghe để micro không thu lại tiếng em.',listening:'Đang trò chuyện liên tục. Anh cứ nói, ngừng khoảng 2 giây là em trả lời. Bấm micro để kết thúc.',thinking:'Em đang tra cứu và nghĩ. Bấm micro để dừng câu này.',speaking:'Em đang nói. Bấm micro để ngắt lời, anh nói tiếp được ngay.'},
+      greet:function(n){return 'Xin chào anh, em là '+n+'. Anh gọi tên em (hoặc bấm micro) rồi hỏi em bất cứ điều gì bằng tiếng Việt nhé.';},
+      hello:function(n){return 'Xin chào anh, em là '+n+'.';},helloLong:function(n){return 'Xin chào anh, em là '+n+'. Anh nghe rõ giọng em không?';},
+      listenSay:'Dạ, em nghe.',rateSay:'Em nói với tốc độ này anh thấy được không?',
+      ideas:['AI là gì, giải thích đơn giản giúp em','Gợi ý món ăn tối nay','Kể một câu chuyện cười','Cách học tiếng Anh hiệu quả'],
+      e429:'Nhiều người đang hỏi hoặc anh hỏi quá nhanh. Anh đợi một lát rồi hỏi lại nhé.',e403:'Máy chủ không cho trang này dùng. Chủ trang cần kiểm tra lại địa chỉ được phép.',e400:'Câu hỏi chưa gửi được',e5:'Dịch vụ đang bận, anh thử lại sau ít giây.',eNet:'Không kết nối được tới máy chủ. Anh kiểm tra mạng rồi thử lại.',
+      waitName:'Em chờ anh gọi tên nhé.'},
+    en:{lang:'English',rename:'Rename',test:'Test voice',voice:'Choose voice',muteOn:'Voice: on',muteOff:'Voice: off',clear:'New chat',wakeOn:'Wake name: on',wakeOff:'Wake name: off',
+      ph:'Or type your question here',send:'Send',voiceLbl:'Voice',rateLbl:'Speed',voiceTest:'Preview',nameLbl:'Character name',save:'Save',cancel:'Cancel',noVoice:'No English voice found',
+      st:{idle:'Ready to chat',listening:'Listening…',thinking:function(n){return n+' is thinking…';},speaking:function(n){return n+' is replying…';},wake:function(n){return 'Waiting for you to say "'+n+'"…';}},
+      hint:{idle:'Tap the mic once, then just talk naturally. I will listen and reply continuously. Headphones help the mic not pick up my voice.',listening:'Chatting continuously. Just talk; after about 2 seconds of silence I will reply. Tap the mic to end.',thinking:'Looking things up and thinking. Tap the mic to stop this answer.',speaking:'I am speaking. Tap the mic to interrupt, you can talk right away.'},
+      greet:function(n){return 'Hello, I am '+n+'. Say my name (or tap the mic) and ask me anything in English.';},
+      hello:function(n){return 'Hello, I am '+n+'.';},helloLong:function(n){return 'Hello, I am '+n+'. Can you hear me clearly?';},
+      listenSay:'Yes, I am listening.',rateSay:'Is this speaking speed okay?',
+      ideas:['What is AI? Explain it simply','Suggest something for dinner tonight','Tell me a joke','How can I learn English effectively?'],
+      e429:'Too many people are asking, or you are asking too fast. Please wait a moment and try again.',e403:'The server does not allow this page. The site owner needs to check the allowed address.',e400:'The question could not be sent',e5:'The service is busy, please try again in a few seconds.',eNet:'Cannot reach the server. Please check your connection and try again.',
+      waitName:'I will wait for you to call my name.'}
+  };
+  function T(k){ return TX[lang][k]; }
   var app=$('app'), logEl=$('log'), statusEl=$('status'), liveEl=$('live'), micEl=$('mic'), hintEl=$('hint'),
       noteEl=$('note'), inputEl=$('typeInput'), sendBtn=$('sendBtn'), muteBtn=$('muteBtn'), ideasEl=$('ideas');
 
@@ -238,17 +265,14 @@ body{margin:0}
   var dict=null, sample=null, ctl=null;
   var turns=[], buffer='', silenceT=null, listening=false, conv=false, resumeAt=0, kbMode=false, kbT=null, state='idle', muted=false, viLang=true;
   var viVoice=null, voiceChecked=false, speakToken=0, voiceName='', voiceRate=1;
-  try{ voiceName=localStorage.getItem('matbao_voice')||''; voiceRate=parseFloat(localStorage.getItem('matbao_rate'))||1; }catch(e){}
+  try{ voiceName=localStorage.getItem('matbao_voice_'+lang)||(lang==='vi'?(localStorage.getItem('matbao_voice')||''):''); voiceRate=parseFloat(localStorage.getItem('matbao_rate'))||1; }catch(e){}
 
-  var STATUS={
-    idle:'Sẵn sàng trò chuyện', listening:'Đang nghe anh nói…', thinking:''+botName+' đang suy nghĩ…', speaking:''+botName+' đang trả lời…'
-  };
-  var HINT={
-    idle:'Bấm micro một lần rồi cứ nói chuyện tự nhiên, em sẽ nghe và trả lời liên tục. Nên đeo tai nghe để micro không thu lại tiếng em.',
-    listening:'Đang trò chuyện liên tục. Anh cứ nói, ngừng khoảng 2 giây là em trả lời. Bấm micro để kết thúc.',
-    thinking:'Em đang tra cứu và nghĩ. Bấm micro để dừng câu này.',
-    speaking:'Em đang nói. Bấm micro để ngắt lời, anh nói tiếp được ngay.'
-  };
+  var STATUS={}, HINT={};
+  function buildTexts(){
+    var st=T('st'); STATUS.idle=st.idle; STATUS.listening=st.listening; STATUS.thinking=st.thinking(botName); STATUS.speaking=st.speaking(botName);
+    var h=T('hint'); HINT.idle=h.idle; HINT.listening=h.listening; HINT.thinking=h.thinking; HINT.speaking=h.speaking;
+  }
+  buildTexts();
 
   function setState(s){
     if(s==='idle' && conv){ s='listening'; buffer=''; liveEl.textContent=''; resumeAt=Date.now()+900; lastAct=Date.now(); }
@@ -259,7 +283,8 @@ body{margin:0}
       ? (kbOn?'Bấm micro trên bàn phím và nói. Ngừng khoảng 2 giây là em tự gửi. Bấm nút này để tắt.':(s==='idle'?'Bấm vào đây để nói bằng micro của bàn phím, em sẽ tự gửi khi anh ngừng nói.':HINT[s]))
       : HINT[s];
     micEl.setAttribute('data-mode',kbOn?'listening':s);
-    if(wake && !conv && s==='idle') statusEl.textContent='Đang chờ anh gọi "'+botName+'"…';
+    waveKick();
+    if(wake && !conv && s==='idle') statusEl.textContent=T('st').wake(botName);
     micEl.setAttribute('aria-label', s==='idle'?'Bấm để bắt đầu trò chuyện':s==='listening'?'Bấm để kết thúc trò chuyện':s==='thinking'?'Bấm để dừng câu trả lời':'Bấm để ngắt lời');
   }
   function note(t){ if(t){noteEl.textContent=t; noteEl.hidden=false;} else {noteEl.hidden=true;} }
@@ -270,8 +295,8 @@ body{margin:0}
     var b=document.createElement('span'); b.className='body'; b.textContent=text;
     d.appendChild(w); d.appendChild(b);
     if(replay){
-      var r=document.createElement('button'); r.type='button'; r.className='replay'; r.textContent='Nghe lại';
-      r.setAttribute('aria-label','Nghe lại câu trả lời này');
+      var r=document.createElement('button'); r.type='button'; r.className='replay'; r.textContent=(lang==='en'?'Replay':'Nghe lại');
+      r.setAttribute('aria-label',lang==='en'?'Replay this answer':'Nghe lại câu trả lời này');
       r.addEventListener('click',function(){
         if(state==='thinking') return;
         stopSpeaking(); speak(b.textContent,true);
@@ -282,18 +307,50 @@ body{margin:0}
     return b;
   }
 
+  /* ---------- Sóng âm khi nói ---------- */
+  var waveEl=document.getElementById('wave'), wctx=waveEl.getContext&&waveEl.getContext('2d'), waveRaf=0, waveLvl=0, waveT0=0;
+  var reduceMotion=false; try{ reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  function waveDraw(ts){
+    waveRaf=0;
+    if(!wctx) return;
+    var dpr=window.devicePixelRatio||1, w=waveEl.clientWidth, h=waveEl.clientHeight;
+    if(!w||!h){ if(state==='speaking') waveRaf=requestAnimationFrame(waveDraw); return; }
+    if(waveEl.width!==Math.round(w*dpr)||waveEl.height!==Math.round(h*dpr)){ waveEl.width=Math.round(w*dpr); waveEl.height=Math.round(h*dpr); }
+    var t=(ts||0)/1000;
+    var target=state==='speaking'?(reduceMotion?.5:.55+.45*Math.abs(Math.sin(t*5.3))*(.7+.3*Math.sin(t*1.7))):state==='listening'?.16:state==='thinking'?.09:0;
+    waveLvl+=(target-waveLvl)*.18;
+    wctx.setTransform(dpr,0,0,dpr,0,0); wctx.clearRect(0,0,w,h);
+    var col=getComputedStyle(document.documentElement).getPropertyValue('--wave').trim()||'#B8860B';
+    wctx.fillStyle=col;
+    var n=Math.max(15,Math.floor(w/7))|0, gap=w/n, bw=Math.max(2,gap*.55), mid=h/2;
+    for(var i=0;i<n;i++){
+      var x=(i+.5)/n*2-1, env=1-.65*x*x;
+      var v=reduceMotion?1:(.5+.5*Math.sin(t*9+i*.55))*(.55+.45*Math.sin(t*3.1+i*1.27));
+      var amp=Math.max(.04,waveLvl*env*(.25+.75*v));
+      var bh=Math.max(3,amp*(h-4));
+      wctx.globalAlpha=.35+.65*Math.min(1,waveLvl*1.4);
+      var r=Math.min(bw/2,bh/2), bx=i*gap+(gap-bw)/2, by=mid-bh/2;
+      wctx.beginPath();
+      if(wctx.roundRect) wctx.roundRect(bx,by,bw,bh,r); else wctx.rect(bx,by,bw,bh);
+      wctx.fill();
+    }
+    wctx.globalAlpha=1;
+    if(target>0||waveLvl>.012) waveRaf=requestAnimationFrame(waveDraw);
+  }
+  function waveKick(){ if(!waveRaf) waveRaf=requestAnimationFrame(waveDraw); }
+
   /* ---------- Giọng đọc (TTS) ---------- */
   function fillVoices(cand){
     var sel=document.getElementById('voiceSel'); if(!sel) return;
     var cur=viVoice?viVoice.name:'';
     sel.textContent='';
-    if(!cand.length){ var o0=document.createElement('option'); o0.textContent='Chưa có giọng tiếng Việt'; o0.value=''; sel.appendChild(o0); return; }
+    if(!cand.length){ var o0=document.createElement('option'); o0.textContent=T('noVoice'); o0.value=''; sel.appendChild(o0); return; }
     cand.forEach(function(v){ var o=document.createElement('option'); o.value=v.name; o.textContent=v.name; if(v.name===cur) o.selected=true; sel.appendChild(o); });
   }
   function pickVoice(){
     if(!('speechSynthesis' in window)) return;
     var vs=window.speechSynthesis.getVoices()||[];
-    var cand=vs.filter(function(v){ return (v.lang||'').toLowerCase().replace('_','-').indexOf('vi')===0; });
+    var cand=vs.filter(function(v){ return (v.lang||'').toLowerCase().replace('_','-').indexOf(lang)===0; });
     viVoice=null;
     for(var j=0;j<cand.length;j++){ if(voiceName && cand[j].name===voiceName){ viVoice=cand[j]; break; } }
     for(var i=0;!viVoice && i<cand.length;i++){ if(/natural|online/i.test(cand[i].name)){ viVoice=cand[i]; break; } }
@@ -327,7 +384,7 @@ body{margin:0}
     if(voiceChecked && !viVoice) note('Máy này chưa thấy giọng đọc tiếng Việt. Em vẫn thử đọc; nếu nghe lạ hoặc không có tiếng, anh dùng Microsoft Edge hoặc cài giọng tiếng Việt trong cài đặt hệ điều hành.');
     var finish=function(){ left--; if(left<=0){ clearTimeout(guard); if(tok===speakToken && state==='speaking') setState('idle'); } };
     parts.forEach(function(p){
-      var u=new SpeechSynthesisUtterance(p); u.lang='vi-VN'; if(viVoice) u.voice=viVoice; u.rate=voiceRate;
+      var u=new SpeechSynthesisUtterance(p); u.lang=(lang==='en'?'en-US':'vi-VN'); if(viVoice) u.voice=viVoice; u.rate=voiceRate;
       u.onstart=function(){ started=true; clearTimeout(guard); };
       u.onend=finish;
       u.onerror=function(ev){
@@ -340,6 +397,14 @@ body{margin:0}
 
   /* ---------- Hỏi Claude ---------- */
   function rules(web){
+    if(lang==='en'){
+      var nowE=new Date().toLocaleString('en-US',{dateStyle:'full',timeStyle:'short'});
+      return 'You are '+botName+', a friendly virtual character in a voice chat app. Always reply in English, even if the person writes or speaks another language, unless they explicitly ask for translation. '
+        +'Your answer will be read aloud, so keep it short, about 1 to 3 sentences unless asked to explain in detail. Use natural spoken language, no markdown, lists, special symbols, emoji or links. '
+        +'Questions come from speech recognition and may contain mistakes or missing words: guess the likely meaning, and ask briefly if it is really unclear. '
+        +'When search results from the internet are provided, use them for current facts such as gold prices, exchange rates, weather, news and sports; say the key figure with its unit and the source or time. Never invent facts. '
+        +'Current time: '+nowE+'.';
+    }
     var now=new Date().toLocaleString('vi-VN',{dateStyle:'full',timeStyle:'short'});
     return 'Bạn là '+botName+', một nhân vật ảo thân thiện trong ứng dụng trò chuyện bằng giọng nói tiếng Việt. '
       +'Luôn trả lời bằng tiếng Việt. Xưng "em", gọi người nói là "anh" (đổi cách xưng hô nếu họ tự xưng khác). '
@@ -371,7 +436,7 @@ body{margin:0}
     var res=await fetch(PROXY_URL,{
       method:'POST', signal:signal,
       headers:{'content-type':'application/json'},
-      body:JSON.stringify({system:rules(true),contents:contents,search:true})
+      body:JSON.stringify({system:rules(true),contents:contents,search:true,lang:lang})
     });
     var data=null; try{ data=await res.json(); }catch(e){}
     if(!res.ok || !data || !data.text){
@@ -382,12 +447,12 @@ body{margin:0}
     return data.text;
   }
   function gErr(e){
-    var s=e&&e.status;
-    if(s===429) return 'Nhiều người đang hỏi hoặc anh hỏi quá nhanh. Anh đợi một lát rồi hỏi lại nhé.';
-    if(s===403) return 'Máy chủ không cho trang này dùng. Chủ trang cần kiểm tra lại địa chỉ được phép.';
-    if(s===400||s===422) return (e.message||'Câu hỏi chưa gửi được')+'.';
-    if(s>=500) return 'Dịch vụ đang bận, anh thử lại sau ít giây.';
-    return 'Không kết nối được tới máy chủ. Anh kiểm tra mạng rồi thử lại.';
+    var st=e&&e.status;
+    if(st===429) return T('e429');
+    if(st===403) return T('e403');
+    if(st===400||st===422) return (e.message||T('e400'))+'.';
+    if(st>=500) return T('e5');
+    return T('eNet');
   }
 
   async function ask(text){
@@ -458,7 +523,7 @@ body{margin:0}
   }
   function startSR(){
     try{
-      rec=new SR(); rec.lang='vi-VN'; rec.continuous=true; rec.interimResults=true;
+      rec=new SR(); rec.lang=(lang==='en'?'en-US':'vi-VN'); rec.continuous=true; rec.interimResults=true;
       rec.onresult=function(ev){
         var interim='', fin='';
         for(var i=ev.resultIndex;i<ev.results.length;i++){
@@ -489,7 +554,7 @@ body{margin:0}
     stopSpeaking(); note(''); buffer=''; liveEl.textContent='';
     conv=true; listening=true; resumeAt=0; setState('listening');
     if(engine==='sr'){ startSR(); return; }
-    var opts=viLang?{language:'vi'}:undefined;
+    var opts=viLang?{language:lang}:undefined;
     dict.start(opts).catch(function(e){
       failListening('');
       var c=e&&e.code;
@@ -540,8 +605,8 @@ body{margin:0}
     setTimeout(function(){
       if(!wake || conv) return;
       startListening(); lastAct=Date.now();
-      if(rest){ buffer=rest; liveEl.textContent=rest; armSilence(); }
-      else { speak('Dạ, em nghe.'); }
+      if(rest && lang==='vi'){ buffer=rest; liveEl.textContent=rest; armSilence(); }
+      else { speak(T('listenSay')); }
     },450);
   }
   function startWake(){
@@ -578,7 +643,7 @@ body{margin:0}
   }
   function setWake(on){
     wake=!!on;
-    var b=$('wakeBtn'); b.textContent='Gọi tên: '+(wake?'bật':'tắt'); b.setAttribute('aria-pressed',String(wake));
+    var b=$('wakeBtn'); b.textContent=T(wake?'wakeOn':'wakeOff'); b.setAttribute('aria-pressed',String(wake));
     if(!wake){ stopWake(); }
     setState(state);
   }
@@ -596,7 +661,7 @@ body{margin:0}
     } else { setWake(false); note('Đã tắt chế độ gọi tên.'); }
   });
   setInterval(function(){
-    if(wake && conv && state==='listening' && !buffer && Date.now()-lastAct>60000) endConversation('Em chờ anh gọi tên nhé.');
+    if(wake && conv && state==='listening' && !buffer && Date.now()-lastAct>60000) endConversation(T('waitName'));
   },4000);
 
   /* ---------- Nhập tay ---------- */
@@ -618,7 +683,7 @@ body{margin:0}
   });
 
   muteBtn.addEventListener('click',function(){
-    muted=!muted; muteBtn.textContent='Giọng đọc: '+(muted?'tắt':'bật'); muteBtn.setAttribute('aria-pressed',String(muted));
+    muted=!muted; muteBtn.textContent=T(muted?'muteOff':'muteOn'); muteBtn.setAttribute('aria-pressed',String(muted));
     if(muted){ stopSpeaking(); if(state==='speaking') setState('idle'); }
   });
   $('clearBtn').addEventListener('click',function(){
@@ -627,32 +692,35 @@ body{margin:0}
   });
 
   /* ---------- Khởi động ---------- */
-  var IDEAS=['AI là gì, giải thích đơn giản giúp em','Gợi ý món ăn tối nay','Kể một câu chuyện cười','Cách học tiếng Anh hiệu quả'];
-  IDEAS.forEach(function(q){
-    var b=document.createElement('button'); b.type='button'; b.className='chip-btn'; b.textContent=q;
-    b.addEventListener('click',function(){ ideasEl.hidden=true; if(ctl) ctl.abort(); ask(q); });
-    ideasEl.appendChild(b);
-  });
+  function buildIdeas(){
+    ideasEl.textContent='';
+    T('ideas').forEach(function(q){
+      var b=document.createElement('button'); b.type='button'; b.className='chip-btn'; b.textContent=q;
+      b.addEventListener('click',function(){ ideasEl.hidden=true; if(ctl) ctl.abort(); ask(q); });
+      ideasEl.appendChild(b);
+    });
+  }
+  buildIdeas();
   function greet(){
-    addMsg('bot','Xin chào anh, em là '+botName+'. Anh gọi tên em (hoặc bấm micro) rồi hỏi em bất cứ điều gì bằng tiếng Việt nhé.','',true);
+    addMsg('bot',T('greet')(botName),'',true);
   }
   function applyName(){
     $('brandName').textContent=botName; $('charName').textContent=botName; document.title=botName;
     $('stageSec').setAttribute('aria-label','Nhân vật '+botName); $('avatarSvg').setAttribute('aria-label','Nhân vật ảo '+botName);
-    STATUS.thinking=botName+' đang suy nghĩ…'; STATUS.speaking=botName+' đang trả lời…';
+    buildTexts();
     var ws=document.querySelectorAll('.msg.bot .who'); for(var i=0;i<ws.length;i++) ws[i].textContent=botName;
     statusEl.textContent=STATUS[state];
   }
   $('voiceBtn').addEventListener('click',function(){ var b=$('voiceBox'); b.hidden=!b.hidden; if(!b.hidden){ pickVoice(); $('rateInp').value=voiceRate; } });
   $('voiceSel').addEventListener('change',function(){
-    voiceName=this.value; try{ localStorage.setItem('matbao_voice',voiceName); }catch(e){}
-    pickVoice(); stopSpeaking(); speak('Xin chào anh, em là '+botName+'.',true);
+    voiceName=this.value; try{ localStorage.setItem('matbao_voice_'+lang,voiceName); }catch(e){}
+    pickVoice(); stopSpeaking(); speak(T('hello')(botName),true);
   });
   $('rateInp').addEventListener('change',function(){
     voiceRate=parseFloat(this.value)||1; try{ localStorage.setItem('matbao_rate',String(voiceRate)); }catch(e){}
-    stopSpeaking(); speak('Em nói với tốc độ này anh thấy được không?',true);
+    stopSpeaking(); speak(T('rateSay'),true);
   });
-  $('voiceTest').addEventListener('click',function(){ if(conv) endConversation(); stopSpeaking(); speak('Xin chào anh, em là '+botName+'. Anh nghe rõ giọng em không?',true); });
+  $('voiceTest').addEventListener('click',function(){ if(conv) endConversation(); stopSpeaking(); speak(T('helloLong')(botName),true); });
   var renameForm=$('renameForm'), nameInput=$('nameInput');
   $('renameBtn').addEventListener('click',function(){
     renameForm.hidden=!renameForm.hidden;
@@ -669,12 +737,33 @@ body{margin:0}
     applyName();
     note('Đã đổi tên nhân vật thành '+botName+'.');
   });
-  applyName(); greet(); setState('idle');
+  function applyLang(){
+    document.documentElement.lang=lang;
+    $('langBtn').textContent=T('lang');
+    $('renameBtn').textContent=T('rename'); $('testBtn').textContent=T('test'); $('voiceBtn').textContent=T('voice');
+    muteBtn.textContent=T(muted?'muteOff':'muteOn'); $('clearBtn').textContent=T('clear');
+    $('wakeBtn').textContent=T(wake?'wakeOn':'wakeOff');
+    inputEl.placeholder=T('ph'); sendBtn.textContent=T('send');
+    $('voiceLbl').textContent=T('voiceLbl'); $('rateLbl').textContent=T('rateLbl'); $('voiceTest').textContent=T('voiceTest');
+    $('nameLbl').textContent=T('nameLbl'); $('renameSave').textContent=T('save'); $('renameCancel').textContent=T('cancel');
+    buildTexts(); buildIdeas();
+  }
+  $('langBtn').addEventListener('click',function(){
+    lang=(lang==='vi'?'en':'vi');
+    try{ localStorage.setItem('matbao_lang',lang); }catch(e){}
+    endConversation(); stopWake(); stopSpeaking();
+    try{ voiceName=localStorage.getItem('matbao_voice_'+lang)||(lang==='vi'?(localStorage.getItem('matbao_voice')||''):''); }catch(e){ voiceName=''; }
+    pickVoice(); applyLang(); applyName();
+    if(turns.length===0){ logEl.textContent=''; greet(); ideasEl.hidden=false; }
+    setState('idle');
+    if(wake) setTimeout(startWake,700);
+  });
+  applyName(); greet(); applyLang(); setState('idle');
   if(!('speechSynthesis' in window)){ muteBtn.hidden=true; $('testBtn').hidden=true; }
   $('testBtn').addEventListener('click',function(){
     if(state==='thinking') return;
     if(conv) endConversation();
-    note(''); stopSpeaking(); speak('Xin chào anh, em là '+botName+'. Anh nghe rõ giọng em không?',true);
+    note(''); stopSpeaking(); speak(T('helloLong')(botName),true);
   });
 
   engine=SR?'sr':'none';
