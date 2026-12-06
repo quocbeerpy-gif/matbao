@@ -55,9 +55,9 @@ body{
 :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 
 .stage{grid-area:stage; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:0}
-.avatar{width:min(100%,300px,34vh); min-width:150px; height:auto; overflow:visible}
-@media (min-width:860px){.avatar{width:min(100%,360px)}}
-.wave{display:block; width:min(260px,70%); height:44px}
+.avatar{width:min(100%,200px,24vh); min-width:110px; height:auto; overflow:visible}
+@media (min-width:860px){.avatar{width:min(100%,240px)}}
+.wave{display:block; width:min(150px,50%); height:30px}
 .status{font-size:.95rem; color:var(--muted); text-align:center; min-height:1.5em}
 .name{font-family:var(--font-display); font-weight:700; font-size:1.05rem; letter-spacing:.06em}
 
@@ -108,7 +108,7 @@ form.type button:disabled,form.type input:disabled{opacity:.5; cursor:default}
 .note{font-size:.82rem; color:var(--muted)}
 
 @media (max-width:600px){
-  .avatar{width:min(100%,210px,26vh); min-width:120px}
+  .avatar{width:min(100%,140px,18vh); min-width:90px}
   .hint{font-size:.8rem; line-height:1.4}
   .row{gap:10px}
   .brand{font-size:1.1rem}
