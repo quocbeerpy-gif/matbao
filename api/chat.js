@@ -4,7 +4,7 @@ const MAX_TURNS = 14, MAX_TEXT = 2000, MAX_SYSTEM = 6000;
 const hits = new Map();
 
 // Chỉ tra mạng khi câu hỏi có vẻ cần thông tin mới, để tiết kiệm lượt miễn phí.
-const NEED_WEB = /(giá|gia|vàng|vang|sjc|tỷ giá|ty gia|usd|đô la|do la|xăng|xang|dầu|bitcoin|chứng khoán|vn-?index|thời tiết|thoi tiet|nhiệt độ|mưa|dự báo|tin tức|tin tuc|tin mới|tin moi|hôm nay|hom nay|hôm qua|ngày mai|bây giờ|hiện nay|hiện tại|hien nay|mới nhất|moi nhat|gần đây|vừa|kết quả|ket qua|tỷ số|bóng đá|lịch thi đấu|bảng xếp hạng|trận|xổ số|bầu cử|năm 20\d\d|latest|today|news|price|weather|score)/i;
+const NEED_WEB = /(giá|gia|vàng|vang|sjc|tỷ giá|ty gia|usd|đô la|do la|xăng|xang|dầu|bitcoin|chứng khoán|vn-?index|thời tiết|thoi tiet|nhiệt độ|mưa|dự báo|tin tức|tin tuc|tin mới|tin moi|hôm nay|hom nay|hôm qua|ngày mai|bây giờ|hiện nay|hiện tại|hien nay|mới nhất|moi nhat|gần đây|vừa|kết quả|ket qua|tỷ số|bóng đá|lịch thi đấu|bảng xếp hạng|trận|xổ số|bầu cử|năm 20\d\d|latest|today|news|price|weather|score|gold|exchange rate|stock|bitcoin|forecast|temperature|currently|right now|who won|results?)/i;
 
 const URL_RE = /(https?:\/\/[^\s"'<>]+|\b(?:[a-z0-9-]+\.)+(?:com|vn|net|org|edu|gov|info|io|co|app|dev|tv|news)(?:\/[^\s"'<>]*)?)/gi;
 
@@ -77,6 +77,7 @@ export default async function handler(req, res) {
     .filter(c => c.parts[0].text.trim());
   if (!contents.length || contents[contents.length - 1].role !== 'user') return fail(res, 400, 'Thiếu câu hỏi');
 
+  const en = data.lang === 'en';
   let extra = '', web = 'skipped';
   const lastText = contents[contents.length - 1].parts[0].text;
   const urls = (lastText.match(URL_RE) || []).map(u => /^https?:/i.test(u) ? u : 'https://' + u).slice(0, 2);
@@ -84,16 +85,21 @@ export default async function handler(req, res) {
     const page = await webExtract(urls);
     web = !process.env.TAVILY_API_KEY ? 'nokey' : (page ? 'ok' : 'fail');
     extra = page
-      ? '\n\nNỘI DUNG TRANG WEB NGƯỜI DÙNG NHẮC TỚI (lấy từ internet; dùng để trả lời, tóm tắt gọn bằng văn nói, không đọc link):\n' + page
-      : '\n\nLần này em không mở được trang web đó. Hãy nói thẳng là em chưa mở được trang, không bịa nội dung.';
+      ? (en ? '\n\nCONTENT OF THE WEB PAGE THE USER MENTIONED (fetched from the internet; use it to answer, summarize briefly in spoken language, do not read out links):\n'
+             : '\n\nNỘI DUNG TRANG WEB NGƯỜI DÙNG NHẮC TỚI (lấy từ internet; dùng để trả lời, tóm tắt gọn bằng văn nói, không đọc link):\n') + page
+      : (en ? '\n\nThis time you could not open that web page. Say plainly that you could not open it, and do not invent its content.'
+            : '\n\nLần này em không mở được trang web đó. Hãy nói thẳng là em chưa mở được trang, không bịa nội dung.');
   } else if (data.search && NEED_WEB.test(lastText)) {
     const found = await webSearch(lastText);
     web = !process.env.TAVILY_API_KEY ? 'nokey' : (found ? 'ok' : 'fail');
     extra = found
-      ? '\n\nKẾT QUẢ TÌM KIẾM MỚI TỪ INTERNET (dùng để trả lời câu hỏi cuối của người dùng; đọc con số chính kèm đơn vị và nguồn; nếu kết quả không đủ hoặc mâu thuẫn thì nói rõ):\n' + found
-      : '\n\nLần này em không tra được mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
+      ? (en ? '\n\nFRESH SEARCH RESULTS FROM THE INTERNET (use them to answer the user\'s last question; give the key figure with unit and source; if results are insufficient or conflicting, say so):\n'
+             : '\n\nKẾT QUẢ TÌM KIẾM MỚI TỪ INTERNET (dùng để trả lời câu hỏi cuối của người dùng; đọc con số chính kèm đơn vị và nguồn; nếu kết quả không đủ hoặc mâu thuẫn thì nói rõ):\n') + found
+      : (en ? '\n\nYou could not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
+            : '\n\nLần này em không tra được mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.');
   } else if (data.search) {
-    extra = '\n\nLần này em không tra mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
+    extra = en ? '\n\nYou did not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
+               : '\n\nLần này em không tra mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
   }
 
   const body = { contents, generationConfig: { maxOutputTokens: 1000 } };
