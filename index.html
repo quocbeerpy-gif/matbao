@@ -64,6 +64,12 @@ body{
 @keyframes neonrun{to{--na:360deg}}
 @media (prefers-reduced-motion:reduce){ .neon::before{animation:none!important; background:var(--glow); opacity:.5} }
 .menu[hidden]{display:none}
+.menu button[aria-checked="true"]{font-weight:700; color:var(--accent)}
+.menu button[aria-checked="true"]::after{content:" ✓"}
+.avatar[hidden]{display:none}
+.brainc{aspect-ratio:1/1; height:auto; width:min(100%,240px,28vh)}
+@media (min-width:860px){.brainc{width:min(100%,320px,40vh)}}
+@media (max-width:600px){.brainc{width:min(100%,200px,24vh)}}
 #themeBtn .ico-sun{display:none}
 #themeBtn[data-dark="1"] .ico-sun{display:inline}
 #themeBtn[data-dark="1"] .ico-moon{display:none}
@@ -202,7 +208,13 @@ body{margin:0}
     <div class="brand" id="brandName">Mắt Bão</div>
     <div class="tools">
       <button class="chip-btn neon" id="helpBtn" type="button">Hướng dẫn</button>
-      <button class="chip-btn neon" id="langBtn" style="--nd:-1s" type="button" aria-label="Ngôn ngữ / Language">Tiếng Việt</button>
+      <div class="setwrap langwrap">
+        <button class="chip-btn neon" id="langBtn" style="--nd:-1s" type="button" aria-haspopup="true" aria-expanded="false">Ngôn ngữ</button>
+        <div class="menu" id="langMenu" role="menu" hidden>
+          <button type="button" role="menuitemradio" data-lang="vi" aria-checked="true">Tiếng Việt</button>
+          <button type="button" role="menuitemradio" data-lang="en" aria-checked="false">English</button>
+        </div>
+      </div>
       <button class="chip-btn gear" id="themeBtn" type="button" aria-label="Chế độ tối">
         <svg class="ico-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         <svg class="ico-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -212,6 +224,7 @@ body{margin:0}
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
         <div class="menu" id="menu" hidden>
+          <button type="button" id="charBtn">Nhân vật: Robot</button>
           <button type="button" id="renameBtn">Đổi tên</button>
           <button type="button" id="testBtn">Thử giọng</button>
           <button type="button" id="voiceBtn">Chọn giọng</button>
@@ -264,6 +277,7 @@ body{margin:0}
         <g class="orbit"><circle cx="160" cy="30" r="5" fill="var(--glow)" filter="url(#fGlow)"/></g>
       </g>
     </svg>
+    <canvas class="avatar brainc" id="orbCv" width="300" height="300" role="img" aria-label="Quả cầu ảo Mắt Bão" hidden></canvas>
     <canvas class="wave" id="wave" aria-hidden="true"></canvas>
     <div class="name" id="charName">Mắt Bão</div>
     <div class="status" id="status" role="status">Sẵn sàng trò chuyện</div>
@@ -321,7 +335,7 @@ body{margin:0}
   var $=function(id){return document.getElementById(id)};
   var lang='vi'; try{ lang=localStorage.getItem('matbao_lang')==='en'?'en':'vi'; }catch(e){}
   var TX={
-    vi:{lang:'Tiếng Việt',rename:'Đổi tên',test:'Thử giọng',voice:'Chọn giọng',muteOn:'Giọng đọc: bật',muteOff:'Giọng đọc: tắt',clear:'Cuộc mới',wakeOn:'Gọi tên: bật',wakeOff:'Gọi tên: tắt',
+    vi:{lang:'Ngôn ngữ',rename:'Đổi tên',test:'Thử giọng',voice:'Chọn giọng',muteOn:'Giọng đọc: bật',muteOff:'Giọng đọc: tắt',clear:'Cuộc mới',wakeOn:'Gọi tên: bật',wakeOff:'Gọi tên: tắt',
       ph:'Hoặc gõ câu hỏi ở đây',send:'Gửi',voiceLbl:'Giọng đọc',rateLbl:'Tốc độ',voiceTest:'Nghe thử',nameLbl:'Tên nhân vật',save:'Lưu',cancel:'Hủy',noVoice:'Chưa có giọng tiếng Việt',
       st:{idle:'Sẵn sàng trò chuyện',listening:'Đang nghe anh nói…',thinking:function(n){return n+' đang suy nghĩ…';},speaking:function(n){return n+' đang trả lời…';},wake:function(n){return 'Đang chờ anh gọi "'+n+'"…';}},
       hint:{idle:'Bấm micro một lần rồi cứ nói chuyện tự nhiên, em sẽ nghe và trả lời liên tục. Nên đeo tai nghe để micro không thu lại tiếng em.',listening:'Đang trò chuyện liên tục. Anh cứ nói, ngừng khoảng 2 giây là em trả lời. Bấm micro để kết thúc.',thinking:'Em đang tra cứu và nghĩ. Bấm micro để dừng câu này.',speaking:'Em đang nói. Bấm micro để ngắt lời, anh nói tiếp được ngay.'},
@@ -331,7 +345,7 @@ body{margin:0}
       ideas:['AI là gì, giải thích đơn giản giúp em','Gợi ý món ăn tối nay','Kể một câu chuyện cười','Cách học tiếng Anh hiệu quả'],
       e429:'Nhiều người đang hỏi hoặc anh hỏi quá nhanh. Anh đợi một lát rồi hỏi lại nhé.',e403:'Máy chủ không cho trang này dùng. Chủ trang cần kiểm tra lại địa chỉ được phép.',e400:'Câu hỏi chưa gửi được',e5:'Dịch vụ đang bận, anh thử lại sau ít giây.',eNet:'Không kết nối được tới máy chủ. Anh kiểm tra mạng rồi thử lại.',
       waitName:'Em chờ anh gọi tên nhé.',
-      settings:'Cài đặt',toDark:'Chuyển sang chế độ tối',toLight:'Chuyển sang chế độ sáng',help:'Hướng dẫn',helpTitle:'Hướng dẫn sử dụng',helpClose:'Đóng',
+      charLbl:'Nhân vật',char1:'Robot',char4:'Quả cầu',settings:'Cài đặt',toDark:'Chuyển sang chế độ tối',toLight:'Chuyển sang chế độ sáng',help:'Hướng dẫn',helpTitle:'Hướng dẫn sử dụng',helpClose:'Đóng',
       helpItems:function(n){return [
         ['Nói chuyện','Bấm nút micro một lần rồi cứ nói tự nhiên, hoặc chỉ cần gọi "'+n+'" khi nút "Gọi tên" đang bật. '+n+' sẽ nghe và trả lời liên tục. Anh im lặng khoảng 1 phút thì em quay về chờ nghe tên. Bấm micro để kết thúc, hoặc bấm khi em đang nói để ngắt lời.'],
         ['Cho phép micro','Lần đầu trình duyệt sẽ hỏi quyền dùng micro, hãy chọn Cho phép. Nên dùng Chrome hoặc Edge và đeo tai nghe để micro không thu lại tiếng em.'],
@@ -345,7 +359,7 @@ body{margin:0}
       teach:'Dạy em',teachLbl:'Dạy em: điều anh muốn em luôn nhớ hoặc cách anh muốn em trả lời',teachPh:'Ví dụ: Gọi anh là anh Hùng; nhà anh ở Đà Nẵng',teachAdd:'Thêm',teachDel:'Xóa',teachEmpty:'Chưa có gì. Anh cũng có thể nói "Ghi nhớ: ..." để dạy em bằng giọng nói.',
       taught:'Dạ, em đã ghi nhớ rồi anh.',teachFull:'Em đã nhớ đủ nhiều rồi anh, anh xóa bớt trong mục Dạy em nhé.',
       teachHead:'ĐIỀU NGƯỜI DÙNG ĐÃ DẠY (luôn nhớ và làm theo, trừ khi trái an toàn):'},
-    en:{lang:'English',rename:'Rename',test:'Test voice',voice:'Choose voice',muteOn:'Voice: on',muteOff:'Voice: off',clear:'New chat',wakeOn:'Wake name: on',wakeOff:'Wake name: off',
+    en:{lang:'Language',rename:'Rename',test:'Test voice',voice:'Choose voice',muteOn:'Voice: on',muteOff:'Voice: off',clear:'New chat',wakeOn:'Wake name: on',wakeOff:'Wake name: off',
       ph:'Or type your question here',send:'Send',voiceLbl:'Voice',rateLbl:'Speed',voiceTest:'Preview',nameLbl:'Character name',save:'Save',cancel:'Cancel',noVoice:'No English voice found',
       st:{idle:'Ready to chat',listening:'Listening…',thinking:function(n){return n+' is thinking…';},speaking:function(n){return n+' is replying…';},wake:function(n){return 'Waiting for you to say "'+n+'"…';}},
       hint:{idle:'Tap the mic once, then just talk naturally. I will listen and reply continuously. Headphones help the mic not pick up my voice.',listening:'Chatting continuously. Just talk; after about 2 seconds of silence I will reply. Tap the mic to end.',thinking:'Looking things up and thinking. Tap the mic to stop this answer.',speaking:'I am speaking. Tap the mic to interrupt, you can talk right away.'},
@@ -355,7 +369,7 @@ body{margin:0}
       ideas:['What is AI? Explain it simply','Suggest something for dinner tonight','Tell me a joke','How can I learn English effectively?'],
       e429:'Too many people are asking, or you are asking too fast. Please wait a moment and try again.',e403:'The server does not allow this page. The site owner needs to check the allowed address.',e400:'The question could not be sent',e5:'The service is busy, please try again in a few seconds.',eNet:'Cannot reach the server. Please check your connection and try again.',
       waitName:'I will wait for you to call my name.',
-      settings:'Settings',toDark:'Switch to dark mode',toLight:'Switch to light mode',help:'Help',helpTitle:'How to use',helpClose:'Close',
+      charLbl:'Character',char1:'Robot',char4:'Orb',settings:'Settings',toDark:'Switch to dark mode',toLight:'Switch to light mode',help:'Help',helpTitle:'How to use',helpClose:'Close',
       helpItems:function(n){return [
         ['Talking','Tap the mic once and just talk naturally, or simply say "'+n+'" when "Wake name" is on. '+n+' listens and replies continuously. After about a minute of silence I go back to waiting for my name. Tap the mic to end, or tap it while I am speaking to interrupt.'],
         ['Allow the microphone','The first time, the browser asks for microphone permission, choose Allow. Use Chrome or Edge, and wear headphones so the mic does not pick up my voice.'],
@@ -914,14 +928,21 @@ body{margin:0}
   $('helpBtn').addEventListener('click',function(){ toggleHelp(); });
   $('helpClose').addEventListener('click',function(){ toggleHelp(false); });
   var menuEl=$('menu'), gearBtn=$('gearBtn');
+  var langMenu=$('langMenu'), langBtn=$('langBtn');
+  function toggleLang(show){
+    langMenu.hidden=(show===undefined)?!langMenu.hidden:!show;
+    langBtn.setAttribute('aria-expanded',String(!langMenu.hidden));
+  }
   function toggleMenu(show){
+    if(show!==false) toggleLang(false);
     menuEl.hidden=(show===undefined)?!menuEl.hidden:!show;
     gearBtn.setAttribute('aria-expanded',String(!menuEl.hidden));
   }
   gearBtn.addEventListener('click',function(ev){ ev.stopPropagation(); toggleMenu(); });
+  langBtn.addEventListener('click',function(ev){ ev.stopPropagation(); toggleMenu(false); toggleLang(); });
   menuEl.addEventListener('click',function(ev){ if(ev.target.closest('button')) setTimeout(function(){ toggleMenu(false); },0); });
-  document.addEventListener('click',function(ev){ if(!menuEl.hidden && !ev.target.closest('.setwrap')) toggleMenu(false); });
-  document.addEventListener('keydown',function(ev){ if(ev.key==='Escape' && !menuEl.hidden){ toggleMenu(false); gearBtn.focus(); } });
+  document.addEventListener('click',function(ev){ if(!ev.target.closest('.setwrap')){ if(!menuEl.hidden) toggleMenu(false); if(!langMenu.hidden) toggleLang(false); } });
+  document.addEventListener('keydown',function(ev){ if(ev.key==='Escape'){ if(!menuEl.hidden){ toggleMenu(false); gearBtn.focus(); } if(!langMenu.hidden){ toggleLang(false); langBtn.focus(); } } });
   var themeBtn=$('themeBtn'), darkMQ=null;
   try{ darkMQ=window.matchMedia('(prefers-color-scheme: dark)'); }catch(e){}
   function isDark(){
@@ -941,22 +962,95 @@ body{margin:0}
     syncTheme();
   });
   if(darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change',syncTheme);
+  var charId='r1'; try{ var cs=localStorage.getItem('matbao_char'); charId=(cs==='r1'||cs==='r4')?cs:(cs?'r4':'r1'); if(localStorage.getItem('matbao_char_mig')!=='4'){ charId='r4'; localStorage.setItem('matbao_char','r4'); localStorage.setItem('matbao_char_mig','4'); } }catch(e){}
+
+  /* ---------- Quả cầu "đang làm việc": các chấm quay trên quỹ đạo nghiêng ---------- */
+  var orbCv=$('orbCv'), octx=orbCv.getContext&&orbCv.getContext('2d'), orbRaf=0, oLvl=0, oSpd=1, oT=0, oSpin=0, oLast=0;
+  var ORB_RINGS=9, ORB_DOTS=44;
+  function orbDraw(ts){
+    orbRaf=0;
+    if(charId!=='r4' || !octx) return;
+    var dpr=Math.min(2,window.devicePixelRatio||1), W=orbCv.clientWidth, H=orbCv.clientHeight;
+    if(!W||!H){ orbRaf=requestAnimationFrame(orbDraw); return; }
+    if(orbCv.width!==Math.round(W*dpr)||orbCv.height!==Math.round(H*dpr)){ orbCv.width=Math.round(W*dpr); orbCv.height=Math.round(H*dpr); }
+    var t=(ts||0)/1000, dark=isDark();
+    var tgt=state==='speaking'?1:state==='listening'?0.35:state==='thinking'?0.6:0;
+    oLvl+=(tgt-oLvl)*0.12;
+    var spT=state==='thinking'?2.2:state==='speaking'?1.5:state==='listening'?0.7:0.55;
+    oSpd+=(spT-oSpd)*0.05;
+    var dt=Math.min(0.05,Math.max(0,t-(oLast||t))); oLast=t;
+    if(!reduceMotion){ oT+=dt*oSpd; oSpin+=dt*0.18*(0.6+oSpd*0.4); }
+    var cx=W/2, cy=H/2, R=Math.min(W,H)*0.38;
+    var pulse=reduceMotion?0:(state==='speaking'?0.07*oLvl*Math.sin(t*7):0.025*Math.sin(t*1.8)+0.02*oLvl*Math.sin(t*4));
+    octx.setTransform(dpr,0,0,dpr,0,0); octx.clearRect(0,0,W,H);
+    var hue=dark?172:168;
+    var g=octx.createRadialGradient(cx,cy,R*0.05,cx,cy,R*1.45);
+    g.addColorStop(0,'hsla('+hue+',85%,'+(dark?55:40)+'%,'+(dark?0.20+0.18*oLvl:0.10+0.10*oLvl)+')'); g.addColorStop(1,'hsla('+hue+',85%,55%,0)');
+    octx.fillStyle=g; octx.fillRect(0,0,W,H);
+    var cs=Math.cos(oSpin), sn=Math.sin(oSpin), D=[];
+    for(var i=0;i<ORB_RINGS;i++){
+      var ta=0.35+i*0.33, tb=i*0.74, ca=Math.cos(ta), sa=Math.sin(ta), cb=Math.cos(tb), sb=Math.sin(tb);
+      var dir=(i%2?1:-1), sp=(0.55+0.08*i)*dir, h2=hue+((i*9)%40)-6;
+      for(var j=0;j<ORB_DOTS;j++){
+        var th=6.2832*j/ORB_DOTS+oT*sp;
+        var x=Math.cos(th), y=Math.sin(th), z=0;
+        var y1=y*ca-z*sa, z1=y*sa+z*ca;
+        var x2=x*cb-y1*sb, y2=x*sb+y1*cb;
+        var x3=x2*cs+z1*sn, z3=-x2*sn+z1*cs;
+        var r=1+pulse+(state==='speaking'?0.05*oLvl*Math.sin(th*3+t*5+i):0);
+        var sc=1/(1+z3*0.3);
+        D.push({x:cx+x3*r*R*sc, y:cy-y2*r*R*sc, z:z3, sc:sc, h:h2, w:0.8+0.5*Math.sin(th*2+i)});
+      }
+    }
+    D.sort(function(a,b){ return b.z-a.z; });
+    if(dark) octx.globalCompositeOperation='lighter';
+    for(var k=0;k<D.length;k++){
+      var d=D[k], front=(1-d.z)*0.5, a=0.22+0.78*Math.max(0,Math.min(1,front));
+      var rad=(0.9+d.w*0.9)*d.sc*(W/300)*1.45*(1+0.5*oLvl*(state==='speaking'?1:0.3));
+      octx.fillStyle='hsla('+d.h+',90%,'+(dark?62:40)+'%,'+Math.min(1,a)+')';
+      octx.beginPath(); octx.arc(d.x,d.y,rad,0,6.2832); octx.fill();
+    }
+    octx.globalCompositeOperation='source-over';
+    orbRaf=requestAnimationFrame(orbDraw);
+  }
+  function orbKick(){ if(!orbRaf && charId==='r4') orbRaf=requestAnimationFrame(orbDraw); }
+  function applyChar(){
+    var els={r1:$('avatarSvg'),r4:orbCv};
+    Object.keys(els).forEach(function(k){ if(k===charId) els[k].removeAttribute('hidden'); else els[k].setAttribute('hidden',''); });
+    $('charBtn').textContent=T('charLbl')+': '+T(charId==='r4'?'char4':'char1');
+    orbKick();
+  }
+  $('charBtn').addEventListener('click',function(){
+    charId=(charId==='r1'?'r4':'r1');
+    try{ localStorage.setItem('matbao_char',charId); }catch(e){}
+    applyChar();
+  });
   function applyLang(){
     document.documentElement.lang=lang;
-    $('langBtn').textContent=T('lang');
+    $('langBtn').textContent=T('lang'); $('langBtn').setAttribute('aria-label',T('lang')); markLang();
     $('renameBtn').textContent=T('rename'); $('testBtn').textContent=T('test'); $('voiceBtn').textContent=T('voice');
     muteBtn.textContent=T(muted?'muteOff':'muteOn'); $('clearBtn').textContent=T('clear');
     $('wakeBtn').textContent=T(wake?'wakeOn':'wakeOff');
     inputEl.placeholder=T('ph'); sendBtn.textContent=T('send');
     $('voiceLbl').textContent=T('voiceLbl'); $('rateLbl').textContent=T('rateLbl'); $('voiceTest').textContent=T('voiceTest');
-    syncTheme(); $('gearBtn').setAttribute('aria-label',T('settings')); $('gearBtn').title=T('settings');
+    applyChar(); syncTheme(); $('gearBtn').setAttribute('aria-label',T('settings')); $('gearBtn').title=T('settings');
     $('helpBtn').textContent=T('help'); if(!$('helpBox').hidden) renderHelp();
     $('teachBtn').textContent=T('teach'); $('teachLbl').textContent=T('teachLbl'); $('teachInput').placeholder=T('teachPh'); $('teachAdd').textContent=T('teachAdd'); renderTeach();
     $('nameLbl').textContent=T('nameLbl'); $('renameSave').textContent=T('save'); $('renameCancel').textContent=T('cancel');
     buildTexts(); buildIdeas();
   }
-  $('langBtn').addEventListener('click',function(){
-    lang=(lang==='vi'?'en':'vi');
+  function markLang(){
+    var its=langMenu.querySelectorAll('button[data-lang]');
+    for(var i=0;i<its.length;i++) its[i].setAttribute('aria-checked',String(its[i].getAttribute('data-lang')===lang));
+  }
+  langMenu.addEventListener('click',function(ev){
+    var b=ev.target.closest('button[data-lang]'); if(!b) return;
+    toggleLang(false);
+    var nl=b.getAttribute('data-lang');
+    if(nl!==lang) setLang(nl);
+  });
+  function setLang(nl){
+    lang=nl;
     try{ localStorage.setItem('matbao_lang',lang); }catch(e){}
     endConversation(); stopWake(); stopSpeaking();
     try{ voiceName=localStorage.getItem('matbao_voice_'+lang)||(lang==='vi'?(localStorage.getItem('matbao_voice')||''):''); }catch(e){ voiceName=''; }
@@ -964,7 +1058,7 @@ body{margin:0}
     if(turns.length===0){ logEl.textContent=''; greet(); ideasEl.hidden=false; }
     setState('idle');
     if(wake) setTimeout(startWake,700);
-  });
+  }
   applyName(); greet(); applyLang(); setState('idle');
   try{ if(!localStorage.getItem('matbao_help_seen')) toggleHelp(true); }catch(e){}
   if(!('speechSynthesis' in window)){ muteBtn.hidden=true; $('testBtn').hidden=true; }
