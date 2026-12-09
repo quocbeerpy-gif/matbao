@@ -277,6 +277,7 @@ body{margin:0}
         <g class="orbit"><circle cx="160" cy="30" r="5" fill="var(--glow)" filter="url(#fGlow)"/></g>
       </g>
     </svg>
+    <canvas class="avatar brainc" id="hudCv" width="300" height="300" role="img" aria-label="Vòng xoay ảo Mắt Bão" hidden></canvas>
     <canvas class="avatar brainc" id="orbCv" width="300" height="300" role="img" aria-label="Quả cầu ảo Mắt Bão" hidden></canvas>
     <canvas class="wave" id="wave" aria-hidden="true"></canvas>
     <div class="name" id="charName">Mắt Bão</div>
@@ -345,7 +346,7 @@ body{margin:0}
       ideas:['AI là gì, giải thích đơn giản giúp em','Gợi ý món ăn tối nay','Kể một câu chuyện cười','Cách học tiếng Anh hiệu quả'],
       e429:'Nhiều người đang hỏi hoặc anh hỏi quá nhanh. Anh đợi một lát rồi hỏi lại nhé.',e403:'Máy chủ không cho trang này dùng. Chủ trang cần kiểm tra lại địa chỉ được phép.',e400:'Câu hỏi chưa gửi được',e5:'Dịch vụ đang bận, anh thử lại sau ít giây.',eNet:'Không kết nối được tới máy chủ. Anh kiểm tra mạng rồi thử lại.',
       waitName:'Em chờ anh gọi tên nhé.',
-      charLbl:'Nhân vật',char1:'Robot',char4:'Quả cầu',settings:'Cài đặt',toDark:'Chuyển sang chế độ tối',toLight:'Chuyển sang chế độ sáng',help:'Hướng dẫn',helpTitle:'Hướng dẫn sử dụng',helpClose:'Đóng',
+      charLbl:'Nhân vật',char1:'Robot',char4:'Quả cầu',char5:'Vòng xoay',settings:'Cài đặt',toDark:'Chuyển sang chế độ tối',toLight:'Chuyển sang chế độ sáng',help:'Hướng dẫn',helpTitle:'Hướng dẫn sử dụng',helpClose:'Đóng',
       helpItems:function(n){return [
         ['Nói chuyện','Bấm nút micro một lần rồi cứ nói tự nhiên, hoặc chỉ cần gọi "'+n+'" khi nút "Gọi tên" đang bật. '+n+' sẽ nghe và trả lời liên tục. Anh im lặng khoảng 1 phút thì em quay về chờ nghe tên. Bấm micro để kết thúc, hoặc bấm khi em đang nói để ngắt lời.'],
         ['Cho phép micro','Lần đầu trình duyệt sẽ hỏi quyền dùng micro, hãy chọn Cho phép. Nên dùng Chrome hoặc Edge và đeo tai nghe để micro không thu lại tiếng em.'],
@@ -369,7 +370,7 @@ body{margin:0}
       ideas:['What is AI? Explain it simply','Suggest something for dinner tonight','Tell me a joke','How can I learn English effectively?'],
       e429:'Too many people are asking, or you are asking too fast. Please wait a moment and try again.',e403:'The server does not allow this page. The site owner needs to check the allowed address.',e400:'The question could not be sent',e5:'The service is busy, please try again in a few seconds.',eNet:'Cannot reach the server. Please check your connection and try again.',
       waitName:'I will wait for you to call my name.',
-      charLbl:'Character',char1:'Robot',char4:'Orb',settings:'Settings',toDark:'Switch to dark mode',toLight:'Switch to light mode',help:'Help',helpTitle:'How to use',helpClose:'Close',
+      charLbl:'Character',char1:'Robot',char4:'Orb',char5:'Ring HUD',settings:'Settings',toDark:'Switch to dark mode',toLight:'Switch to light mode',help:'Help',helpTitle:'How to use',helpClose:'Close',
       helpItems:function(n){return [
         ['Talking','Tap the mic once and just talk naturally, or simply say "'+n+'" when "Wake name" is on. '+n+' listens and replies continuously. After about a minute of silence I go back to waiting for my name. Tap the mic to end, or tap it while I am speaking to interrupt.'],
         ['Allow the microphone','The first time, the browser asks for microphone permission, choose Allow. Use Chrome or Edge, and wear headphones so the mic does not pick up my voice.'],
@@ -962,7 +963,7 @@ body{margin:0}
     syncTheme();
   });
   if(darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change',syncTheme);
-  var charId='r1'; try{ var cs=localStorage.getItem('matbao_char'); charId=(cs==='r1'||cs==='r4')?cs:(cs?'r4':'r1'); if(localStorage.getItem('matbao_char_mig')!=='4'){ charId='r4'; localStorage.setItem('matbao_char','r4'); localStorage.setItem('matbao_char_mig','4'); } }catch(e){}
+  var charId='r1'; try{ var cs=localStorage.getItem('matbao_char'); charId=(cs==='r1'||cs==='r4'||cs==='r5')?cs:(cs?'r4':'r1'); if(localStorage.getItem('matbao_char_mig')!=='4'){ charId='r4'; localStorage.setItem('matbao_char','r4'); localStorage.setItem('matbao_char_mig','4'); } }catch(e){}
 
   /* ---------- Quả cầu "đang làm việc": các chấm quay trên quỹ đạo nghiêng ---------- */
   var orbCv=$('orbCv'), octx=orbCv.getContext&&orbCv.getContext('2d'), orbRaf=0, oLvl=0, oSpd=1, oT=0, oSpin=0, oLast=0;
@@ -1014,14 +1015,103 @@ body{margin:0}
     orbRaf=requestAnimationFrame(orbDraw);
   }
   function orbKick(){ if(!orbRaf && charId==='r4') orbRaf=requestAnimationFrame(orbDraw); }
+
+  /* ---------- Vòng xoay kiểu giao diện HUD khoa học viễn tưởng ---------- */
+  var hudCv=$('hudCv'), hctx=hudCv.getContext&&hudCv.getContext('2d'), hudRaf=0, hLvl=0, hSpd=1, hRot=0, hLast=0;
+  function hudDraw(ts){
+    hudRaf=0;
+    if(charId!=='r5' || !hctx) return;
+    var dpr=Math.min(2,window.devicePixelRatio||1), W=hudCv.clientWidth, H=hudCv.clientHeight;
+    if(!W||!H){ hudRaf=requestAnimationFrame(hudDraw); return; }
+    if(hudCv.width!==Math.round(W*dpr)||hudCv.height!==Math.round(H*dpr)){ hudCv.width=Math.round(W*dpr); hudCv.height=Math.round(H*dpr); }
+    var t=(ts||0)/1000, dark=isDark();
+    var tgt=state==='speaking'?1:state==='listening'?0.4:state==='thinking'?0.7:0;
+    hLvl+=(tgt-hLvl)*0.12;
+    var spT=state==='thinking'?3:state==='speaking'?1.6:state==='listening'?0.8:0.6;
+    hSpd+=(spT-hSpd)*0.05;
+    var dt=Math.min(0.05,Math.max(0,t-(hLast||t))); hLast=t;
+    if(!reduceMotion) hRot+=dt*hSpd;
+    var cx=W/2, cy=H/2, R=Math.min(W,H)*0.44, TAU=6.2832, D2R=Math.PI/180;
+    var L=dark?62:36;
+    function col(a){ return 'hsla(192,100%,'+L+'%,'+a+')'; }
+    function gold(a){ return 'hsla(44,100%,'+(dark?58:40)+'%,'+a+')'; }
+    function red(a){ return 'hsla(2,92%,'+(dark?58:46)+'%,'+a+')'; }
+    hctx.setTransform(dpr,0,0,dpr,0,0); hctx.clearRect(0,0,W,H);
+    var g=hctx.createRadialGradient(cx,cy,0,cx,cy,R*1.1);
+    g.addColorStop(0,col(dark?0.22+0.2*hLvl:0.10+0.08*hLvl)); g.addColorStop(0.6,col(dark?0.06:0.03)); g.addColorStop(1,col(0));
+    hctx.fillStyle=g; hctx.fillRect(0,0,W,H);
+    hctx.shadowColor=col(0.9); hctx.shadowBlur=dark?7:0;
+    function arc(r,start,len,rot,lw,a,cf){ hctx.strokeStyle=(cf||col)(a); hctx.lineWidth=lw; hctx.beginPath(); hctx.arc(cx,cy,r,rot+start*D2R,rot+(start+len)*D2R); hctx.stroke(); }
+    hctx.lineCap='butt';
+    // vòng ngoài: vạch chia
+    var rot1=hRot*0.12, n=90;
+    for(var i=0;i<n;i++){
+      var a=rot1+i*TAU/n, major=(i%10===0), mid=(i%5===0), r0=R*(major?0.93:mid?0.95:0.97), r1=R;
+      hctx.strokeStyle=major?gold(0.95):mid?col(0.75):col(0.4); hctx.lineWidth=major?2.2:1;
+      hctx.beginPath(); hctx.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0); hctx.lineTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1); hctx.stroke();
+    }
+    arc(R*0.915,0,360,0,1,0.45);
+    // vòng 2: ba cung dày
+    var rot2=-hRot*0.45;
+    for(var k=0;k<3;k++) arc(R*0.84,k*120+8,84,rot2,R*0.05,0.9,k===1?gold:col);
+    for(var k2=0;k2<3;k2++) arc(R*0.84,k2*120+98,10,rot2,R*0.05,0.9,red);
+    // vòng 3: nét đứt
+    hctx.setLineDash([R*0.035,R*0.025]); hctx.lineDashOffset=-hRot*40;
+    arc(R*0.74,0,360,hRot*0.2,2,0.75); hctx.setLineDash([]);
+    // vòng 4: các cung dài ngắn khác nhau
+    var rot4=hRot*1.1, segs=[[10,64],[92,18],[122,92],[232,26],[272,70]], segc=[col,red,gold,red,col];
+    for(var m=0;m<segs.length;m++) arc(R*0.65,segs[m][0],segs[m][1],rot4,R*0.032,0.95,segc[m]);
+    arc(R*0.58,0,360,0,1.2,0.55,gold);
+    // vòng 5: thanh sóng âm hướng tâm
+    var bars=72, rin=R*0.40;
+    for(var b=0;b<bars;b++){
+      var ang=-hRot*0.3+b*TAU/bars;
+      var wave=0.5+0.5*Math.sin(t*6+b*0.7), wave2=0.6+0.4*Math.sin(t*3.1+b*0.23);
+      var amp=(reduceMotion?0.3:(hLvl*wave*wave2))+0.06;
+      var len=R*(0.018+0.14*amp);
+      hctx.strokeStyle=(amp<0.3?col:amp<0.55?gold:red)(0.6+0.4*Math.min(1,amp)); hctx.lineWidth=Math.max(1.5,R*0.022);
+      hctx.beginPath(); hctx.moveTo(cx+Math.cos(ang)*rin,cy+Math.sin(ang)*rin); hctx.lineTo(cx+Math.cos(ang)*(rin+len),cy+Math.sin(ang)*(rin+len)); hctx.stroke();
+    }
+    // sóng lan khi nghe hoặc nói
+    if(!reduceMotion && (state==='speaking'||state==='listening')){
+      var per=state==='speaking'?1.1:2.0;
+      for(var w=0;w<2;w++){
+        var fr=((t/per)+w*0.5)%1, rr=state==='speaking'?(R*0.2+R*0.68*fr):(R*0.9-R*0.68*fr);
+        hctx.strokeStyle=(state==='speaking'?gold:col)(0.6*(1-fr)); hctx.lineWidth=1.6; hctx.beginPath(); hctx.arc(cx,cy,rr,0,TAU); hctx.stroke();
+      }
+    }
+    // khi suy nghĩ: tia quét
+    if(state==='thinking' && !reduceMotion){
+      var sw=hRot*2.4;
+      for(var z=0;z<26;z++){
+        var aa=sw-z*0.05; hctx.strokeStyle=(z<3?red:gold)(0.6*(1-z/26)); hctx.lineWidth=R*0.016;
+        hctx.beginPath(); hctx.moveTo(cx+Math.cos(aa)*R*0.2,cy+Math.sin(aa)*R*0.2); hctx.lineTo(cx+Math.cos(aa)*R*0.88,cy+Math.sin(aa)*R*0.88); hctx.stroke();
+      }
+    }
+    // lõi
+    var pulse=1+(reduceMotion?0:(0.05*Math.sin(t*2.2)+0.14*hLvl*Math.sin(t*9)));
+    var cr=R*0.26*pulse;
+    var cg=hctx.createRadialGradient(cx,cy,0,cx,cy,cr);
+    cg.addColorStop(0,'hsla(48,100%,'+(dark?90:68)+'%,0.98)'); cg.addColorStop(0.45,gold(0.65)); cg.addColorStop(1,red(0.06));
+    hctx.fillStyle=cg; hctx.beginPath(); hctx.arc(cx,cy,cr,0,TAU); hctx.fill();
+    hctx.strokeStyle=red(0.95); hctx.lineWidth=2.4; hctx.beginPath(); hctx.arc(cx,cy,R*0.28,0,TAU); hctx.stroke();
+    hctx.strokeStyle=col(0.8); hctx.lineWidth=1; hctx.beginPath(); hctx.arc(cx,cy,R*0.31,0,TAU); hctx.stroke();
+    hctx.strokeStyle=gold(0.95);
+    hctx.lineWidth=1.5; hctx.beginPath();
+    for(var h=0;h<=6;h++){ var ha=hRot*1.5+h*TAU/6, hx=cx+Math.cos(ha)*R*0.17, hy=cy+Math.sin(ha)*R*0.17; if(h===0) hctx.moveTo(hx,hy); else hctx.lineTo(hx,hy); }
+    hctx.stroke();
+    hctx.shadowBlur=0;
+    hudRaf=requestAnimationFrame(hudDraw);
+  }
+  function hudKick(){ if(!hudRaf && charId==='r5') hudRaf=requestAnimationFrame(hudDraw); }
   function applyChar(){
-    var els={r1:$('avatarSvg'),r4:orbCv};
+    var els={r1:$('avatarSvg'),r4:orbCv,r5:hudCv};
     Object.keys(els).forEach(function(k){ if(k===charId) els[k].removeAttribute('hidden'); else els[k].setAttribute('hidden',''); });
-    $('charBtn').textContent=T('charLbl')+': '+T(charId==='r4'?'char4':'char1');
-    orbKick();
+    $('charBtn').textContent=T('charLbl')+': '+T(charId==='r5'?'char5':charId==='r4'?'char4':'char1');
+    orbKick(); hudKick();
   }
   $('charBtn').addEventListener('click',function(){
-    charId=(charId==='r1'?'r4':'r1');
+    charId=(charId==='r1'?'r4':charId==='r4'?'r5':'r1');
     try{ localStorage.setItem('matbao_char',charId); }catch(e){}
     applyChar();
   });
