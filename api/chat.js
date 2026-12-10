@@ -27,23 +27,37 @@ async function webExtract(urls) {
   } catch (e) { return ''; }
 }
 
-async function webSearch(query) {
+// Người dùng yêu cầu tra mạng một cách rõ ràng.
+const EXPLICIT = /(tra\s*(mạng|mang|cứu|cuu|google|web|internet)|tìm\s*(kiếm\s*)?(trên|tren)?\s*(mạng|mang|google|web|internet)|tim\s*(kiem\s*)?(tren\s*)?(mang|google|web|internet)|lên\s*(mạng|google)|len\s*(mang|google)|google\s*(giúp|giup|đi|di|thử|thu|xem|cho)|tìm\s*hiểu|tim\s*hieu|kiểm\s*tra\s*(trên\s*)?(mạng|internet)|search\s*(the\s*)?(web|internet|online|for)?|look\s*(it\s*)?up|google\s*it|find\s*out\s*online)/i;
+const STOP = new Set(['giúp','giup','hộ','ho','dùm','dum','cho','anh','em','tôi','toi','mình','minh','đi','di','nhé','nhe','nha','nhỉ','nhi','với','voi','ơi','oi','mắt','bão','mat','bao','please','can','could','you','the','for','online','web','internet']);
+
+function cleanQuery(text, prevUser) {
+  const words = String(text).replace(EXPLICIT, ' ').replace(/[,.!?;:"]+/g, ' ').split(/\s+/).filter(Boolean);
+  let kept = words.filter(w => !STOP.has(w.toLowerCase()));
+  while (kept.length && ['về', 've', 'về việc', 'cái', 'những', 'và', 'rồi', 'thì', 'là'].includes(kept[0].toLowerCase())) kept.shift();
+  let q = kept.join(' ').trim();
+  if (q.length < 8 && prevUser) q = (prevUser + ' ' + q).trim();
+  return (q || String(text)).slice(0, 380);
+}
+
+async function webSearch(query, rich) {
   const k = process.env.TAVILY_API_KEY;
   if (!k) return '';
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 6000);
+    const timer = setTimeout(() => ctl.abort(), rich ? 7000 : 5000);
     const r = await fetch('https://api.tavily.com/search', {
       method: 'POST', signal: ctl.signal,
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + k },
-      body: JSON.stringify({ query, search_depth: 'basic', max_results: 5, include_answer: false }),
+      body: JSON.stringify({ query, search_depth: 'basic', max_results: rich ? 7 : 5, include_answer: rich ? 'basic' : false }),
     });
     clearTimeout(timer);
     if (!r.ok) return '';
     const d = await r.json();
-    const list = (d.results || []).slice(0, 5).map((x, i) =>
-      (i + 1) + '. ' + String(x.title || '').slice(0, 120) + ' (' + String(x.url || '').slice(0, 100) + ')\n' + String(x.content || '').slice(0, 500));
-    return list.join('\n\n');
+    const list = (d.results || []).slice(0, rich ? 7 : 5).map((x, i) =>
+      (i + 1) + '. ' + String(x.title || '').slice(0, 120) + ' (' + String(x.url || '').slice(0, 100) + ')\n' + String(x.content || '').slice(0, rich ? 800 : 500));
+    const head = (rich && d.answer) ? ('TÓM TẮT CỦA CÔNG CỤ TÌM KIẾM: ' + String(d.answer).slice(0, 700) + '\n\n') : '';
+    return list.length ? head + list.join('\n\n') : '';
   } catch (e) { return ''; }
 }
 
@@ -80,6 +94,9 @@ export default async function handler(req, res) {
   const en = data.lang === 'en';
   let extra = '', web = 'skipped';
   const lastText = contents[contents.length - 1].parts[0].text;
+  const explicit = !!data.search && EXPLICIT.test(lastText);
+  let prevUser = '';
+  for (let i = contents.length - 2; i >= 0; i--) { if (contents[i].role === 'user') { prevUser = contents[i].parts[0].text.slice(0, 200); break; } }
   const urls = (lastText.match(URL_RE) || []).map(u => /^https?:/i.test(u) ? u : 'https://' + u).slice(0, 2);
   if (data.search && urls.length) {
     const page = await webExtract(urls);
@@ -89,20 +106,25 @@ export default async function handler(req, res) {
              : '\n\nNỘI DUNG TRANG WEB NGƯỜI DÙNG NHẮC TỚI (lấy từ internet; dùng để trả lời, tóm tắt gọn bằng văn nói, không đọc link):\n') + page
       : (en ? '\n\nThis time you could not open that web page. Say plainly that you could not open it, and do not invent its content.'
             : '\n\nLần này em không mở được trang web đó. Hãy nói thẳng là em chưa mở được trang, không bịa nội dung.');
-  } else if (data.search && NEED_WEB.test(lastText)) {
-    const found = await webSearch(lastText);
+  } else if (data.search && (explicit || NEED_WEB.test(lastText))) {
+    const found = await webSearch(explicit ? cleanQuery(lastText, prevUser) : lastText, explicit);
     web = !process.env.TAVILY_API_KEY ? 'nokey' : (found ? 'ok' : 'fail');
     extra = found
       ? (en ? '\n\nFRESH SEARCH RESULTS FROM THE INTERNET (use them to answer the user\'s last question; give the key figure with unit and source; if results are insufficient or conflicting, say so):\n'
              : '\n\nKẾT QUẢ TÌM KIẾM MỚI TỪ INTERNET (dùng để trả lời câu hỏi cuối của người dùng; đọc con số chính kèm đơn vị và nguồn; nếu kết quả không đủ hoặc mâu thuẫn thì nói rõ):\n') + found
       : (en ? '\n\nYou could not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
             : '\n\nLần này em không tra được mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.');
+    if (found && explicit) {
+      extra += en
+        ? '\n\nThe user explicitly asked you to search the web. Synthesize the results into one clear answer: the main points, key numbers and dates, and name the sources briefly (site names, not links). If sources conflict, say so. This overrides the earlier "keep it short" rule: use about 4 to 7 spoken sentences, no markdown or lists, then stop.'
+        : '\n\nNgười dùng đã yêu cầu tra mạng. Hãy tổng hợp các kết quả thành một câu trả lời rõ ràng: nêu ý chính, các con số và mốc thời gian quan trọng, nói ngắn tên nguồn (tên trang, không đọc link). Nếu các nguồn mâu thuẫn thì nói rõ. Quy tắc này thay cho yêu cầu "trả lời ngắn" ở trên: dùng khoảng 4 đến 7 câu văn nói, không dùng markdown hay gạch đầu dòng, rồi dừng.';
+    }
   } else if (data.search) {
     extra = en ? '\n\nYou did not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
                : '\n\nLần này em không tra mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
   }
 
-  const body = { contents, generationConfig: { maxOutputTokens: 1000 } };
+  const body = { contents, generationConfig: { maxOutputTokens: explicit ? 1500 : 1000 } };
   if (system || extra) body.systemInstruction = { parts: [{ text: system + extra }] };
 
   const model = process.env.MODEL || 'gemini-3.8-flash';
