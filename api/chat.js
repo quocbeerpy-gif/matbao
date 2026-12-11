@@ -4,7 +4,7 @@ const MAX_TURNS = 14, MAX_TEXT = 2000, MAX_SYSTEM = 6000;
 const hits = new Map();
 
 // Chỉ tra mạng khi câu hỏi có vẻ cần thông tin mới, để tiết kiệm lượt miễn phí.
-const NEED_WEB = /(giá|gia|vàng|vang|sjc|tỷ giá|ty gia|usd|đô la|do la|xăng|xang|dầu|bitcoin|chứng khoán|vn-?index|thời tiết|thoi tiet|nhiệt độ|mưa|dự báo|tin tức|tin tuc|tin mới|tin moi|hôm nay|hom nay|hôm qua|ngày mai|bây giờ|hiện nay|hiện tại|hien nay|mới nhất|moi nhat|gần đây|vừa|kết quả|ket qua|tỷ số|bóng đá|lịch thi đấu|bảng xếp hạng|trận|xổ số|bầu cử|năm 20\d\d|latest|today|news|price|weather|score|gold|exchange rate|stock|bitcoin|forecast|temperature|currently|right now|who won|results?)/i;
+const NEED_WEB = /(giá|gia|vàng|vang|sjc|tỷ giá|ty gia|usd|đô la|do la|xăng|xang|dầu|bitcoin|chứng khoán|vn-?index|thời tiết|thoi tiet|nhiệt độ|mưa|dự báo|tin tức|tin tuc|tin mới|tin moi|hôm nay|hom nay|hôm qua|ngày mai|bây giờ|hiện nay|hiện tại|hien nay|mới nhất|moi nhat|gần đây|vừa|kết quả|ket qua|tỷ số|bóng đá|lịch thi đấu|bảng xếp hạng|trận|xổ số|bầu cử|năm 20\d\d|latest|today|news|price|weather|score|gold|exchange rate|stock|bitcoin|forecast|temperature|currently|right now|who won|results?|价格|价钱|黄金|金价|汇率|天气|气温|新闻|今天|昨天|明天|现在|目前|最新|最近|比分|比赛|股票|股价|油价|彩票|选举)/i;
 
 const URL_RE = /(https?:\/\/[^\s"'<>]+|\b(?:[a-z0-9-]+\.)+(?:com|vn|net|org|edu|gov|info|io|co|app|dev|tv|news)(?:\/[^\s"'<>]*)?)/gi;
 
@@ -28,15 +28,15 @@ async function webExtract(urls) {
 }
 
 // Người dùng yêu cầu tra mạng một cách rõ ràng.
-const EXPLICIT = /(tra\s*(mạng|mang|cứu|cuu|google|web|internet)|tìm\s*(kiếm\s*)?(trên|tren)?\s*(mạng|mang|google|web|internet)|tim\s*(kiem\s*)?(tren\s*)?(mang|google|web|internet)|lên\s*(mạng|google)|len\s*(mang|google)|google\s*(giúp|giup|đi|di|thử|thu|xem|cho)|tìm\s*hiểu|tim\s*hieu|kiểm\s*tra\s*(trên\s*)?(mạng|internet)|search\s*(the\s*)?(web|internet|online|for)?|look\s*(it\s*)?up|google\s*it|find\s*out\s*online)/i;
-const STOP = new Set(['giúp','giup','hộ','ho','dùm','dum','cho','anh','em','tôi','toi','mình','minh','đi','di','nhé','nhe','nha','nhỉ','nhi','với','voi','ơi','oi','mắt','bão','mat','bao','please','can','could','you','the','for','online','web','internet']);
+const EXPLICIT = /(tra\s*(mạng|mang|cứu|cuu|google|web|internet)|tìm\s*(kiếm\s*)?(trên|tren)?\s*(mạng|mang|google|web|internet)|tim\s*(kiem\s*)?(tren\s*)?(mang|google|web|internet)|lên\s*(mạng|google)|len\s*(mang|google)|google\s*(giúp|giup|đi|di|thử|thu|xem|cho)|tìm\s*hiểu|tim\s*hieu|kiểm\s*tra\s*(trên\s*)?(mạng|internet)|search\s*(the\s*)?(web|internet|online|for)?|look\s*(it\s*)?up|google\s*it|find\s*out\s*online|上网|联网|网上|搜索|搜一下|查一下|查查|查询|帮我查|百度|谷歌)/i;
+const STOP = new Set(['giúp','giup','hộ','ho','dùm','dum','cho','anh','em','tôi','toi','mình','minh','đi','di','nhé','nhe','nha','nhỉ','nhi','với','voi','ơi','oi','mắt','bão','mat','bao','please','can','could','you','the','for','online','web','internet','帮我','请','请你','一下','麻烦','给我','我','你','吧','啊','呢','的','了']);
 
 function cleanQuery(text, prevUser) {
   const words = String(text).replace(EXPLICIT, ' ').replace(/[,.!?;:"]+/g, ' ').split(/\s+/).filter(Boolean);
   let kept = words.filter(w => !STOP.has(w.toLowerCase()));
   while (kept.length && ['về', 've', 'về việc', 'cái', 'những', 'và', 'rồi', 'thì', 'là'].includes(kept[0].toLowerCase())) kept.shift();
   let q = kept.join(' ').trim();
-  if (q.length < 8 && prevUser) q = (prevUser + ' ' + q).trim();
+  if (q.length < (/[\u4e00-\u9fff]/.test(q) ? 3 : 8) && prevUser) q = (prevUser + ' ' + q).trim();
   return (q || String(text)).slice(0, 380);
 }
 
@@ -91,6 +91,7 @@ export default async function handler(req, res) {
     .filter(c => c.parts[0].text.trim());
   if (!contents.length || contents[contents.length - 1].role !== 'user') return fail(res, 400, 'Thiếu câu hỏi');
 
+  const zh = data.lang === 'zh';
   const en = data.lang === 'en';
   let extra = '', web = 'skipped';
   const lastText = contents[contents.length - 1].parts[0].text;
@@ -102,25 +103,31 @@ export default async function handler(req, res) {
     const page = await webExtract(urls);
     web = !process.env.TAVILY_API_KEY ? 'nokey' : (page ? 'ok' : 'fail');
     extra = page
-      ? (en ? '\n\nCONTENT OF THE WEB PAGE THE USER MENTIONED (fetched from the internet; use it to answer, summarize briefly in spoken language, do not read out links):\n'
+      ? (zh ? '\n\n用户提到的网页内容（来自互联网；用来回答，用口语简短总结，不要念链接）：\n'
+         : en ? '\n\nCONTENT OF THE WEB PAGE THE USER MENTIONED (fetched from the internet; use it to answer, summarize briefly in spoken language, do not read out links):\n'
              : '\n\nNỘI DUNG TRANG WEB NGƯỜI DÙNG NHẮC TỚI (lấy từ internet; dùng để trả lời, tóm tắt gọn bằng văn nói, không đọc link):\n') + page
-      : (en ? '\n\nThis time you could not open that web page. Say plainly that you could not open it, and do not invent its content.'
+      : (zh ? '\n\n这次没能打开那个网页。请直接说明打不开，不要编造内容。'
+         : en ? '\n\nThis time you could not open that web page. Say plainly that you could not open it, and do not invent its content.'
             : '\n\nLần này em không mở được trang web đó. Hãy nói thẳng là em chưa mở được trang, không bịa nội dung.');
   } else if (data.search && (explicit || NEED_WEB.test(lastText))) {
     const found = await webSearch(explicit ? cleanQuery(lastText, prevUser) : lastText, explicit);
     web = !process.env.TAVILY_API_KEY ? 'nokey' : (found ? 'ok' : 'fail');
     extra = found
-      ? (en ? '\n\nFRESH SEARCH RESULTS FROM THE INTERNET (use them to answer the user\'s last question; give the key figure with unit and source; if results are insufficient or conflicting, say so):\n'
+      ? (zh ? '\n\n来自互联网的最新搜索结果（用来回答用户的最后一个问题；说出关键数字并带上单位和来源；如果结果不足或互相矛盾，请直接说明）：\n'
+         : en ? '\n\nFRESH SEARCH RESULTS FROM THE INTERNET (use them to answer the user\'s last question; give the key figure with unit and source; if results are insufficient or conflicting, say so):\n'
              : '\n\nKẾT QUẢ TÌM KIẾM MỚI TỪ INTERNET (dùng để trả lời câu hỏi cuối của người dùng; đọc con số chính kèm đơn vị và nguồn; nếu kết quả không đủ hoặc mâu thuẫn thì nói rõ):\n') + found
-      : (en ? '\n\nYou could not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
+      : (zh ? '\n\n这次没能上网搜索。如果问题需要最新信息，请直接说明没能查到，不要猜数字。'
+         : en ? '\n\nYou could not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
             : '\n\nLần này em không tra được mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.');
     if (found && explicit) {
-      extra += en
-        ? '\n\nThe user explicitly asked you to search the web. Synthesize the results into one clear answer: the main points, key numbers and dates, and name the sources briefly (site names, not links). If sources conflict, say so. This overrides the earlier "keep it short" rule: use about 4 to 7 spoken sentences, no markdown or lists, then stop.'
+      extra += zh
+        ? '\n\n用户明确要求上网查询。请把结果综合成一个清晰的回答：主要观点、关键数字和时间，并简短说出来源（网站名称，不要念链接）。如果来源互相矛盾，请说明。这条规则优先于前面“简短回答”的要求：用大约4到7句口语化的句子，不要使用markdown或列表，然后结束。'
+        : en ? '\n\nThe user explicitly asked you to search the web. Synthesize the results into one clear answer: the main points, key numbers and dates, and name the sources briefly (site names, not links). If sources conflict, say so. This overrides the earlier "keep it short" rule: use about 4 to 7 spoken sentences, no markdown or lists, then stop.'
         : '\n\nNgười dùng đã yêu cầu tra mạng. Hãy tổng hợp các kết quả thành một câu trả lời rõ ràng: nêu ý chính, các con số và mốc thời gian quan trọng, nói ngắn tên nguồn (tên trang, không đọc link). Nếu các nguồn mâu thuẫn thì nói rõ. Quy tắc này thay cho yêu cầu "trả lời ngắn" ở trên: dùng khoảng 4 đến 7 câu văn nói, không dùng markdown hay gạch đầu dòng, rồi dừng.';
     }
   } else if (data.search) {
-    extra = en ? '\n\nYou did not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
+    extra = zh ? '\n\n这次没有上网搜索。如果问题需要最新信息，请直接说明没能查到，不要猜数字。'
+               : en ? '\n\nYou did not search the internet this time. If the question needs fresh information, say plainly that you could not look it up, and do not guess numbers.'
                : '\n\nLần này em không tra mạng. Nếu câu hỏi cần thông tin mới thì nói thẳng là em chưa tra được, không đoán số.';
   }
 
