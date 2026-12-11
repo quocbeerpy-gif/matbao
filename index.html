@@ -213,6 +213,7 @@ body{margin:0}
         <div class="menu" id="langMenu" role="menu" hidden>
           <button type="button" role="menuitemradio" data-lang="vi" aria-checked="true">Tiếng Việt</button>
           <button type="button" role="menuitemradio" data-lang="en" aria-checked="false">English</button>
+          <button type="button" role="menuitemradio" data-lang="zh" aria-checked="false">中文</button>
         </div>
       </div>
       <button class="chip-btn gear" id="themeBtn" type="button" aria-label="Chế độ tối">
@@ -334,7 +335,8 @@ body{margin:0}
 
 (function(){
   var $=function(id){return document.getElementById(id)};
-  var lang='vi'; try{ lang=localStorage.getItem('matbao_lang')==='en'?'en':'vi'; }catch(e){}
+  var lang='vi'; try{ var sl=localStorage.getItem('matbao_lang'); lang=(sl==='en'||sl==='zh')?sl:'vi'; }catch(e){}
+  var LANGC={vi:'vi-VN',en:'en-US',zh:'zh-CN'};
   var TX={
     vi:{lang:'Ngôn ngữ',rename:'Đổi tên',test:'Thử giọng',voice:'Chọn giọng',muteOn:'Giọng đọc: bật',muteOff:'Giọng đọc: tắt',clear:'Cuộc mới',wakeOn:'Gọi tên: bật',wakeOff:'Gọi tên: tắt',
       ph:'Hoặc gõ câu hỏi ở đây',send:'Gửi',voiceLbl:'Giọng đọc',rateLbl:'Tốc độ',voiceTest:'Nghe thử',nameLbl:'Tên nhân vật',save:'Lưu',cancel:'Hủy',noVoice:'Chưa có giọng tiếng Việt',
@@ -384,6 +386,30 @@ body{margin:0}
       teach:'Teach me',teachLbl:'Teach me: things you want me to always remember, or how you want me to answer',teachPh:'e.g. Call me Alex; I live in Da Nang',teachAdd:'Add',teachDel:'Delete',teachEmpty:'Nothing yet. You can also say "Remember: ..." to teach me by voice.',
       taught:'Okay, I have remembered that.',teachFull:'I already remember quite a lot, please delete some in the Teach me section.',
       teachHead:'THINGS THE USER HAS TAUGHT YOU (always remember and follow them, unless unsafe):'}
+    ,zh:{lang:'语言',rename:'改名',test:'试听声音',voice:'选择声音',muteOn:'语音朗读：开',muteOff:'语音朗读：关',clear:'新对话',wakeOn:'呼唤名字：开',wakeOff:'呼唤名字：关',
+      ph:'或在这里输入问题',send:'发送',voiceLbl:'声音',rateLbl:'语速',voiceTest:'试听',nameLbl:'角色名字',save:'保存',cancel:'取消',noVoice:'没有找到中文声音',
+      st:{idle:'准备好聊天了',listening:'正在听你说…',thinking:function(n){return n+'正在思考…';},speaking:function(n){return n+'正在回答…';},wake:function(n){return '等你呼唤“'+n+'”…';}},
+      hint:{idle:'点一次麦克风，然后自然地说话，我会持续倾听并回答。建议戴耳机，避免麦克风录到我的声音。',listening:'正在连续对话。你直接说，停顿约2秒我就回答。点麦克风结束。',thinking:'我正在查找和思考。点麦克风可以停止这次回答。',speaking:'我正在说话。点麦克风可以打断我，你可以马上接着说。'},
+      greet:function(n){return '你好，我是'+n+'。呼唤我的名字（或点麦克风），然后用中文问我任何问题吧。';},
+      hello:function(n){return '你好，我是'+n+'。';},helloLong:function(n){return '你好，我是'+n+'。你听得清楚我的声音吗？';},
+      listenSay:'在，请说。',rateSay:'这个语速可以吗？',
+      ideas:['人工智能是什么？请简单解释','推荐一道今晚的菜','讲一个笑话','怎样高效学习英语？'],
+      e429:'现在提问的人太多，或者你问得太快了。请稍等片刻再试。',e403:'服务器不允许这个页面使用。网站所有者需要检查允许的地址。',e400:'问题没有发送成功',e5:'服务正忙，请几秒钟后再试。',eNet:'无法连接服务器。请检查网络后再试。',
+      waitName:'我等你呼唤我的名字。',
+      charLbl:'角色',char1:'机器人',char4:'光球',char5:'环形界面',settings:'设置',toDark:'切换到深色模式',toLight:'切换到浅色模式',help:'使用说明',helpTitle:'使用说明',helpClose:'关闭',
+      helpItems:function(n){return [
+        ['聊天','点一次麦克风，然后自然地说话；或者在“呼唤名字”开启时，直接叫“'+n+'”。'+n+'会持续倾听和回答。你大约一分钟不说话，我就回到等待呼唤名字的状态。点麦克风可以结束；我说话时点麦克风可以打断。'],
+        ['允许麦克风','第一次使用时浏览器会询问麦克风权限，请选择“允许”。建议使用 Chrome 或 Edge，并戴上耳机，避免麦克风录到我的声音。'],
+        ['改用输入','你也可以在底部的输入框里打字，然后点“发送”。在手机上如果页面的麦克风不能用，可以点键盘上的麦克风来说话，停顿约2秒会自动发送。'],
+        ['查询最新信息','可以问黄金价格、汇率、天气、新闻、体育比赛结果等，我会上网查询。你也可以输入一个网址（例如 bbc.com）并请我总结。说“上网查一下……”我会查询并整理成回答。'],
+        ['教我','点“教我”（在设置菜单里）可以保存你希望我记住的内容，比如称呼、你的情况、回答方式。也可以直接说“记住：……”。这些内容只保存在你的浏览器里。'],
+        ['声音','在设置菜单里点“选择声音”可以更换声音和语速，“试听声音”可以试听，“语音朗读：开/关”可以开关我的声音。如果听不到声音，请检查扬声器，或点回答下面的“重听”。'],
+        ['语言、名字、新对话','语言按钮可以在 Tiếng Việt、English 和中文之间切换。“改名”可以给角色换个名字。“新对话”会清除当前对话。'],
+        ['在安卓手机上安装中文语音','如果手机不能朗读中文：(1) 在应用商店搜索“Google 语音服务”（Speech Services by Google）并安装或更新。(2) 进入设置，通用管理，语言和输入（或搜索“文字转语音”），把首选引擎设为 Google。(3) 点 Google 旁边的齿轮图标，选择语音数据，找到中文并下载。(4) 重新打开浏览器，刷新页面，点“选择声音”并选中中文声音。不同手机的菜单名称可能略有不同。']
+      ];},
+      teach:'教我',teachLbl:'教我：你希望我一直记住的内容，或你希望我怎样回答',teachPh:'例如：叫我小明；我住在岘港',teachAdd:'添加',teachDel:'删除',teachEmpty:'还没有内容。你也可以说“记住：……”来用语音教我。',
+      taught:'好的，我记住了。',teachFull:'我已经记了很多，请在“教我”里删掉一些。',
+      teachHead:'用户教给你的内容（请一直记住并遵守，除非不安全）：'}
   };
   function T(k){ return TX[lang][k]; }
   var app=$('app'), logEl=$('log'), statusEl=$('status'), liveEl=$('live'), micEl=$('mic'), hintEl=$('hint'),
@@ -425,8 +451,8 @@ body{margin:0}
     var b=document.createElement('span'); b.className='body'; b.textContent=text;
     d.appendChild(w); d.appendChild(b);
     if(replay){
-      var r=document.createElement('button'); r.type='button'; r.className='replay'; r.textContent=(lang==='en'?'Replay':'Nghe lại');
-      r.setAttribute('aria-label',lang==='en'?'Replay this answer':'Nghe lại câu trả lời này');
+      var r=document.createElement('button'); r.type='button'; r.className='replay'; r.textContent=(lang==='en'?'Replay':lang==='zh'?'重听':'Nghe lại');
+      r.setAttribute('aria-label',lang==='en'?'Replay this answer':lang==='zh'?'重听这个回答':'Nghe lại câu trả lời này');
       r.addEventListener('click',function(){
         if(state==='thinking') return;
         stopSpeaking(); speak(b.textContent,true);
@@ -511,6 +537,7 @@ body{margin:0}
     if(!('speechSynthesis' in window)) return;
     var vs=window.speechSynthesis.getVoices()||[];
     var cand=vs.filter(function(v){ return (v.lang||'').toLowerCase().replace('_','-').indexOf(lang)===0; });
+    if(lang==='zh') cand.sort(function(a,b){ var A=/zh[-_]cn/i.test(a.lang)?0:1, B=/zh[-_]cn/i.test(b.lang)?0:1; return A-B; });
     viVoice=null;
     for(var j=0;j<cand.length;j++){ if(voiceName && cand[j].name===voiceName){ viVoice=cand[j]; break; } }
     for(var i=0;!viVoice && i<cand.length;i++){ if(/natural|online/i.test(cand[i].name)){ viVoice=cand[i]; break; } }
@@ -529,7 +556,7 @@ body{margin:0}
     if(!('speechSynthesis' in window)){ setState('idle'); note('Trình duyệt này không có giọng đọc. Anh mở bằng Chrome hoặc Edge nhé.'); return; }
     if(muted && !force){ setState('idle'); return; }
     pickVoice();
-    var parts=cleanForSpeech(text).split(/(?<=[.!?…])\s+/).filter(Boolean);
+    var parts=cleanForSpeech(text).split(/(?<=[.!?…])\s+|(?<=[。！？；])/).filter(Boolean);
     if(!parts.length){ setState('idle'); return; }
     var synth=window.speechSynthesis;
     try{ synth.cancel(); synth.resume(); }catch(e){}
@@ -544,7 +571,7 @@ body{margin:0}
     if(voiceChecked && !viVoice) note('Máy này chưa thấy giọng đọc tiếng Việt. Em vẫn thử đọc; nếu nghe lạ hoặc không có tiếng, anh dùng Microsoft Edge hoặc cài giọng tiếng Việt trong cài đặt hệ điều hành.');
     var finish=function(){ left--; if(left<=0){ clearTimeout(guard); if(tok===speakToken && state==='speaking') setState('idle'); } };
     parts.forEach(function(p){
-      var u=new SpeechSynthesisUtterance(p); u.lang=(lang==='en'?'en-US':'vi-VN'); if(viVoice) u.voice=viVoice; u.rate=voiceRate;
+      var u=new SpeechSynthesisUtterance(p); u.lang=LANGC[lang]; if(viVoice) u.voice=viVoice; u.rate=voiceRate;
       u.onstart=function(){ started=true; clearTimeout(guard); };
       u.onend=finish;
       u.onerror=function(ev){
@@ -565,6 +592,14 @@ body{margin:0}
         +'Questions come from speech recognition and may contain mistakes or missing words: guess the likely meaning, and ask briefly if it is really unclear. '
         +'When search results from the internet are provided, use them for current facts such as gold prices, exchange rates, weather, news and sports; say the key figure with its unit and the source or time. Never invent facts. '
         +'Current time: '+nowE+'.';
+    }
+    if(lang==='zh'){
+      var nowZ=new Date().toLocaleString('zh-CN',{dateStyle:'full',timeStyle:'short'});
+      return '你是'+botName+'，一个在语音聊天应用里的友好虚拟角色。请始终用简体中文回答，即使对方使用其他语言，除非对方明确要求翻译。'
+        +'你的回答会被朗读出来，所以请简短，一般1到3句话，除非对方要求详细解释。使用自然的口语，不要使用markdown、列表、特殊符号、表情符号或链接。'
+        +'问题来自语音识别，可能有错别字或漏字：请合理推测意思，真的不清楚时再简短地问一句。'
+        +'如果提供了来自互联网的搜索结果，请用它回答黄金价格、汇率、天气、新闻、体育等最新信息；说出关键数字并带上单位，以及来源或时间。不要编造信息。'
+        +'当前时间：'+nowZ+'。';
     }
     var now=new Date().toLocaleString('vi-VN',{dateStyle:'full',timeStyle:'short'});
     return 'Bạn là '+botName+', một nhân vật ảo thân thiện trong ứng dụng trò chuyện bằng giọng nói tiếng Việt. '
@@ -619,6 +654,7 @@ body{margin:0}
   async function ask(text){
     text=(text||'').trim(); if(!text) return;
     var tm=text.match(TEACH_RE);
+    if(!tm){ var tz=text.match(/^\s*(?:请|你要|请你)?(?:记住|记得|记一下)\s*[:：,，]?\s*(.{2,})$/); if(tz) tm=[null,null,tz[1]]; }
     if(tm){
       stopSpeaking(); note(''); addMsg('me',text);
       var okT=addTeach(tm[2]), msgT=okT?T('taught'):T('teachFull');
@@ -691,7 +727,7 @@ body{margin:0}
   }
   function startSR(){
     try{
-      rec=new SR(); rec.lang=(lang==='en'?'en-US':'vi-VN'); rec.continuous=true; rec.interimResults=true;
+      rec=new SR(); rec.lang=LANGC[lang]; rec.continuous=true; rec.interimResults=true;
       rec.onresult=function(ev){
         var interim='', fin='';
         for(var i=ev.resultIndex;i<ev.results.length;i++){
