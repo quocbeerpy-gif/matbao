@@ -420,7 +420,9 @@ body{margin:0}
   try{ var savedName=localStorage.getItem(NAME_LS); if(savedName) botName=savedName; }catch(e){}
   var dict=null, sample=null, ctl=null;
   var turns=[], buffer='', silenceT=null, listening=false, conv=false, resumeAt=0, kbMode=false, kbT=null, state='idle', muted=false, viLang=true;
-  var viVoice=null, voiceChecked=false, speakToken=0, voiceName='', voiceRate=1;
+  var viVoice=null, voiceChecked=false, speakToken=0, voiceName='', voiceRate=1, cloudAudio=null, cloudSkipUntil=0;
+  var CLOUD='__cloud__';
+  try{ if(!localStorage.getItem('matbao_cloud_v1')){ localStorage.setItem('matbao_cloud_v1','1'); localStorage.removeItem('matbao_voice_vi'); localStorage.removeItem('matbao_voice'); } }catch(e){}
   try{ voiceName=localStorage.getItem('matbao_voice_'+lang)||(lang==='vi'?(localStorage.getItem('matbao_voice')||''):''); voiceRate=parseFloat(localStorage.getItem('matbao_rate'))||1; }catch(e){}
 
   var STATUS={}, HINT={};
@@ -530,8 +532,9 @@ body{margin:0}
     var sel=document.getElementById('voiceSel'); if(!sel) return;
     var cur=viVoice?viVoice.name:'';
     sel.textContent='';
+    if(lang==='vi'){ var oc=document.createElement('option'); oc.value=CLOUD; oc.textContent='Nữ miền Nam (AI)'; if(useCloud()) oc.selected=true; sel.appendChild(oc); cur=useCloud()?CLOUD:cur; }
     if(!cand.length){ var o0=document.createElement('option'); o0.textContent=T('noVoice'); o0.value=''; sel.appendChild(o0); return; }
-    cand.forEach(function(v){ var o=document.createElement('option'); o.value=v.name; o.textContent=v.name; if(v.name===cur) o.selected=true; sel.appendChild(o); });
+    cand.forEach(function(v){ var o=document.createElement('option'); o.value=v.name; o.textContent=v.name; if(v.name===cur && !useCloud()) o.selected=true; sel.appendChild(o); });
   }
   function pickVoice(){
     if(!('speechSynthesis' in window)) return;
@@ -550,11 +553,50 @@ body{margin:0}
   function cleanForSpeech(t){
     return t.replace(/https?:\/\/\S+/g,'').replace(/[*_#`>~|\[\]]/g,'').replace(/\s+/g,' ').trim();
   }
-  function stopSpeaking(){ speakToken++; try{ window.speechSynthesis&&window.speechSynthesis.cancel(); }catch(e){} }
+  function stopSpeaking(){ speakToken++; try{ if(cloudAudio){ cloudAudio.onended=null; cloudAudio.onerror=null; cloudAudio.pause(); cloudAudio=null; } }catch(e){} try{ window.speechSynthesis&&window.speechSynthesis.cancel(); }catch(e){} }
+  function useCloud(){ return lang==='vi' && (voiceName===''||voiceName===CLOUD) && Date.now()>=cloudSkipUntil; }
   function speak(text,force){
     var tok=++speakToken;
-    if(!('speechSynthesis' in window)){ setState('idle'); note('Trình duyệt này không có giọng đọc. Anh mở bằng Chrome hoặc Edge nhé.'); return; }
     if(muted && !force){ setState('idle'); return; }
+    if(useCloud()){ speakCloud(text,tok); return; }
+    speakBrowser(text,tok);
+  }
+  function speakCloud(text,tok){
+    var parts=cleanForSpeech(text).split(/(?<=[.!?…])\s+/).filter(Boolean), chunks=[], cur='';
+    parts.forEach(function(p){ if(cur && (cur+' '+p).length>200){ chunks.push(cur); cur=p; } else cur=cur?cur+' '+p:p; });
+    if(cur) chunks.push(cur);
+    if(!chunks.length){ setState('idle'); return; }
+    setState('speaking');
+    var pending=[];
+    function load(i){
+      return fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:chunks[i]})})
+        .then(function(r){ if(!r.ok) throw new Error('tts '+r.status); return r.blob(); })
+        .then(function(b){ return URL.createObjectURL(b); });
+    }
+    function toBrowser(i){
+      cloudSkipUntil=Date.now()+120000;
+      if(tok!==speakToken) return;
+      note('Giọng miền Nam chưa dùng được lúc này, em đọc tạm bằng giọng trong máy.');
+      speakBrowser(chunks.slice(i).join(' '),tok);
+    }
+    function next(i){
+      if(tok!==speakToken) return;
+      if(i>=chunks.length){ if(state==='speaking') setState('idle'); return; }
+      if(!pending[i]) pending[i]=load(i);
+      if(i+1<chunks.length && !pending[i+1]) pending[i+1]=load(i+1);
+      pending[i].then(function(url){
+        if(tok!==speakToken){ URL.revokeObjectURL(url); return; }
+        var a=new Audio(url); cloudAudio=a; a.playbackRate=voiceRate;
+        var done=function(){ URL.revokeObjectURL(url); next(i+1); };
+        a.onended=done; a.onerror=done;
+        var pr=a.play();
+        if(pr&&pr.catch) pr.catch(function(){ note('Trình duyệt đang chặn phát tiếng. Anh bấm nút "Nghe lại" dưới câu trả lời để mở tiếng.'); if(tok===speakToken) setState('idle'); });
+      }).catch(function(){ toBrowser(i); });
+    }
+    next(0);
+  }
+  function speakBrowser(text,tok){
+    if(!('speechSynthesis' in window)){ setState('idle'); note('Trình duyệt này không có giọng đọc. Anh mở bằng Chrome hoặc Edge nhé.'); return; }
     pickVoice();
     var parts=cleanForSpeech(text).split(/(?<=[.!?…])\s+|(?<=[。！？；])/).filter(Boolean);
     if(!parts.length){ setState('idle'); return; }
@@ -1187,7 +1229,7 @@ body{margin:0}
   }
   applyName(); greet(); applyLang(); setState('idle');
   try{ if(!localStorage.getItem('matbao_help_seen')) toggleHelp(true); }catch(e){}
-  if(!('speechSynthesis' in window)){ muteBtn.hidden=true; $('testBtn').hidden=true; }
+  if(!('speechSynthesis' in window) && lang!=='vi'){ muteBtn.hidden=true; $('testBtn').hidden=true; }
   $('testBtn').addEventListener('click',function(){
     if(state==='thinking') return;
     if(conv) endConversation();
